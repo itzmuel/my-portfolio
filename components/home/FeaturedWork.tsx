@@ -54,7 +54,7 @@ export function FeaturedWork() {
                   <div className="relative aspect-[16/9] overflow-hidden bg-surface-strong lg:aspect-auto lg:min-h-[18rem]">
                     <Image
                       src={work.image}
-                      alt={`${work.title} project`}
+                      alt={`${work.title} ${work.kind === "campaign" ? "campaign" : "project"}`}
                       fill
                       sizes="(min-width: 1280px) 672px, (min-width: 1024px) 50vw, 100vw"
                       quality={75}
@@ -62,8 +62,16 @@ export function FeaturedWork() {
                     />
                   </div>
                   <div className="flex flex-col justify-center p-5 sm:p-7 lg:p-9">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-developer-light">
-                      {work.category}
+                    <p
+                      className={`font-mono text-[10px] uppercase tracking-[0.2em] ${
+                        work.kind === "campaign"
+                          ? "text-marketing-light"
+                          : "text-developer-light"
+                      }`}
+                    >
+                      {work.kind === "campaign"
+                        ? work.campaign.category
+                        : work.category}
                     </p>
                     <div className="mt-3 flex items-start justify-between gap-4">
                       <h3 className="text-2xl font-semibold tracking-[-0.04em] text-white sm:text-3xl">
@@ -79,9 +87,16 @@ export function FeaturedWork() {
                     <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">
                       {work.description}
                     </p>
-                    <p className="mt-5 text-xs text-slate-400">
-                      Flutter <span aria-hidden="true">·</span> Dart
-                    </p>
+                    {work.kind === "project" && work.technologies?.length ? (
+                      <p className="mt-5 text-xs text-slate-400">
+                        {work.technologies.join(" · ")}
+                      </p>
+                    ) : null}
+                    {work.kind === "campaign" && work.campaign.channels?.length ? (
+                      <p className="mt-5 text-xs text-slate-400">
+                        {work.campaign.channels.join(" · ")}
+                      </p>
+                    ) : null}
                   </div>
                 </Link>
               </article>

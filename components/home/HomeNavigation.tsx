@@ -1,30 +1,60 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { portfolioProfile } from "@/data/profile";
+import { homepageFeaturedWork } from "@/data/homepage";
 
 const navigationLinks = [
-  { label: "Work", href: "#work" },
+  {
+    label: "Work",
+    href: homepageFeaturedWork.length > 0 ? "#work" : "/developer/projects",
+  },
   { label: "About", href: "#about" },
   { label: "Contact", href: "#contact" },
 ] as const;
 
 export function HomeNavigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const brandLinkRef = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 768px)");
+    const closeMenuOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        setIsMenuOpen(false);
+        if (
+          menuToggleRef.current === document.activeElement ||
+          menuRef.current?.contains(document.activeElement)
+        ) {
+          brandLinkRef.current?.focus();
+        }
+      }
+    };
+
+    desktopQuery.addEventListener("change", closeMenuOnDesktop);
+    return () => desktopQuery.removeEventListener("change", closeMenuOnDesktop);
+  }, []);
 
   return (
-    <header className="home-navigation sticky top-0 z-50 border-b border-white/8 bg-background/85 backdrop-blur-md">
+    <header
+      className="home-navigation sticky top-0 z-50 border-b border-white/8 bg-background/85 backdrop-blur-md"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && isMenuOpen) {
+          event.preventDefault();
+          setIsMenuOpen(false);
+          menuToggleRef.current?.focus();
+        }
+      }}
+    >
       <nav
         className="site-container flex h-16 items-center justify-between"
         aria-label="Main navigation"
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            setIsMenuOpen(false);
-          }
-        }}
       >
         <Link
+          ref={brandLinkRef}
           href="/"
           className="rounded-sm text-sm font-semibold tracking-[-0.02em] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer"
           onClick={() => setIsMenuOpen(false)}
@@ -45,6 +75,7 @@ export function HomeNavigation() {
         </div>
 
         <button
+          ref={menuToggleRef}
           type="button"
           className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/15 text-white transition-colors hover:bg-white/8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer md:hidden"
           aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -71,6 +102,7 @@ export function HomeNavigation() {
       </nav>
 
       <div
+        ref={menuRef}
         id="home-mobile-menu"
         hidden={!isMenuOpen}
         className="border-t border-white/8 bg-background md:hidden"
@@ -81,7 +113,10 @@ export function HomeNavigation() {
               key={item.href}
               href={item.href}
               className="rounded-sm py-3 text-sm text-slate-200 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-developer"
-              onClick={() => setIsMenuOpen(false)}
+              onClick={() => {
+                setIsMenuOpen(false);
+                window.requestAnimationFrame(() => menuToggleRef.current?.focus());
+              }}
             >
               {item.label}
             </a>

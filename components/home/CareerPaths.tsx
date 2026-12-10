@@ -20,20 +20,23 @@ export function CareerPaths() {
     return () => mediaQuery.removeEventListener("change", updateHoverCapability);
   }, []);
 
-  const interactionEnabled = canExpand && !reduceMotion;
+  const interactionEnabled = canExpand && reduceMotion === false;
 
   return (
     <section
       id="pathways"
       className="home-anchor site-container py-8 sm:py-10 md:py-6"
-      aria-label="Professional pathways"
+      aria-labelledby="pathways-title"
     >
-      <div className="mb-5 flex items-center justify-between gap-4 md:mb-3">
-        <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-slate-400 sm:text-[11px]">
+      <h2 id="pathways-title" className="sr-only">
+        Professional pathways
+      </h2>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 md:mb-3">
+        <p className="min-w-0 break-words font-mono text-[10px] uppercase tracking-[0.22em] text-slate-400 sm:text-[11px]">
           Two perspectives. One practice.
         </p>
         <span aria-hidden="true" className="hidden h-px flex-1 bg-white/10 sm:block" />
-        <p className="text-xs text-slate-400">Choose a pathway</p>
+        <p className="min-w-0 break-words text-xs text-slate-400">Choose a pathway</p>
       </div>
       <div className="grid grid-cols-1 gap-4 md:flex">
         {careerPaths.map((path) => (

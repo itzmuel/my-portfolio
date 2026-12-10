@@ -6,9 +6,8 @@ import { portfolioProfile } from "@/data/profile";
 
 export function PersonalHero() {
   const reduceMotion = useReducedMotion();
-  const initial = reduceMotion
-    ? false
-    : { opacity: 0, y: 12 };
+  const shouldAnimate = reduceMotion === false;
+  const initial = shouldAnimate ? { opacity: 0.94, y: 8 } : false;
 
   return (
     <section
@@ -21,7 +20,10 @@ export function PersonalHero() {
         <motion.div
           initial={initial}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+          transition={{
+            duration: shouldAnimate ? 0.48 : 0,
+            ease: [0.22, 1, 0.36, 1],
+          }}
         >
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-slate-300 sm:text-xs">
             Software Developer <span className="text-marketing-light">×</span> Marketing Specialist
@@ -37,7 +39,11 @@ export function PersonalHero() {
         <motion.div
           initial={initial}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.58, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          transition={{
+            duration: shouldAnimate ? 0.58 : 0,
+            delay: shouldAnimate ? 0.08 : 0,
+            ease: [0.22, 1, 0.36, 1],
+          }}
         >
           <h2 className="text-4xl font-medium leading-[1.05] tracking-[-0.065em] text-white sm:text-5xl lg:text-[3.55rem]">
             I build <span className="text-developer-light">technology.</span>

@@ -55,6 +55,7 @@ export interface MarketingCampaign {
   title: string;
   category: string;
   description?: string;
+  channels?: readonly string[];
   image: string;
   href?: string;
   verificationStatus: VerificationStatus;
@@ -80,11 +81,24 @@ export interface CredibilityHighlight {
   verificationNotes?: readonly string[];
 }
 
-export interface FeaturedWorkItem {
+interface FeaturedWorkBase {
   id: string;
   title: string;
-  category: string;
   description: string;
   image: string;
   href: string;
 }
+
+export type FeaturedWorkItem =
+  | (FeaturedWorkBase & {
+      kind: "project";
+      category: string;
+      technologies?: readonly string[];
+    })
+  | (FeaturedWorkBase & {
+      kind: "campaign";
+      campaign: {
+        category: string;
+        channels?: readonly string[];
+      };
+    });

@@ -28,7 +28,7 @@ export const careerPaths = [
       "Developing brand strategies, creative campaigns and customer-focused experiences that connect business objectives with people.",
     cta: "Explore strategy",
     href: "/marketing",
-    image: "/images/home/marketing.png",
+    image: "/images/marketing/campaign-preview.png",
     imageAlt: "Marketing campaign portfolio artwork",
   },
 ] satisfies readonly CareerPathContent[];
@@ -63,11 +63,13 @@ const featuredSoftwareProjects: FeaturedWorkItem[] = softwareProjects.flatMap(
       ? [
           {
             id: project.id,
+            kind: "project",
             title: project.name,
             category: project.category,
             description: project.summary,
             image: project.image,
             href: project.href,
+            technologies: project.technologies,
           },
         ]
       : [],
@@ -81,8 +83,12 @@ const featuredMarketingCampaigns: FeaturedWorkItem[] = marketingCampaigns.flatMa
       ? [
           {
             id: campaign.id,
+            kind: "campaign",
             title: campaign.title,
-            category: campaign.category,
+            campaign: {
+              category: campaign.category,
+              channels: campaign.channels,
+            },
             description: campaign.description,
             image: campaign.image,
             href: campaign.href,

@@ -29,7 +29,7 @@ export const marketingCampaigns: readonly MarketingCampaign[] = [
     id: "civic-engagement-campaign",
     title: "The Future of Civic Engagement",
     category: "Brand strategy",
-    image: "/images/home/marketing.png",
+    image: "/images/marketing/campaign-preview.png",
     verificationStatus: "needs-owner-confirmation",
     verificationNotes: [
       "Confirm the campaign scope and ownership.",

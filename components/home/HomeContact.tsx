@@ -28,7 +28,8 @@ export function HomeContact() {
           </div>
           <ActionLink
             href={`mailto:${portfolioProfile.email}`}
-            className="min-h-12 justify-self-start bg-white px-6 text-background hover:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-marketing"
+            variant="light"
+            className="min-h-12 justify-self-start px-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-marketing"
           >
             Contact Samuel
             <span aria-hidden="true" className="ml-3">↗</span>
