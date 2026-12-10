@@ -19,6 +19,7 @@ export function PersonalHero() {
       <div aria-hidden="true" className="home-hero-glow pointer-events-none absolute inset-0" />
       <div className="site-container relative grid min-h-[25rem] items-center gap-8 py-12 sm:py-16 lg:min-h-[18rem] lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:py-5">
         <motion.div
+          className="min-w-0"
           initial={initial}
           animate={{ opacity: 1, y: 0 }}
           transition={{
@@ -26,18 +27,19 @@ export function PersonalHero() {
             ease: [0.22, 1, 0.36, 1],
           }}
         >
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-slate-300 sm:text-xs">
+          <p className="break-words font-mono text-[11px] uppercase tracking-[0.2em] text-slate-300 sm:text-xs">
             Software Developer <span className="text-marketing-light">×</span> Marketing Specialist
           </p>
           <h1
             id="home-title"
-            className="mt-5 max-w-2xl text-5xl font-semibold leading-[0.94] tracking-[-0.075em] text-white sm:text-6xl lg:text-7xl"
+            className="mt-5 max-w-2xl break-words text-5xl font-semibold leading-[0.94] tracking-[-0.075em] text-white sm:text-6xl lg:text-7xl"
           >
             {portfolioProfile.name}
           </h1>
         </motion.div>
 
         <motion.div
+          className="min-w-0"
           initial={initial}
           animate={{ opacity: 1, y: 0 }}
           transition={{
@@ -46,7 +48,7 @@ export function PersonalHero() {
             ease: [0.22, 1, 0.36, 1],
           }}
         >
-          <h2 className="text-4xl font-medium leading-[1.05] tracking-[-0.065em] text-white sm:text-5xl lg:text-[3.55rem]">
+          <h2 className="break-words text-4xl font-medium leading-[1.05] tracking-[-0.065em] text-white sm:text-5xl lg:text-[3.55rem]">
             I build <span className="text-developer-light">technology.</span>
             <br />
             I think <span className="text-marketing-light">business.</span>
@@ -57,7 +59,7 @@ export function PersonalHero() {
           </p>
           <Link
             href="#pathways"
-            className="group mt-6 inline-flex min-h-11 items-center gap-3 rounded-sm text-sm font-medium text-white/85 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer"
+            className="group mt-6 inline-flex min-h-11 max-w-full flex-wrap items-center gap-3 break-words rounded-sm text-sm font-medium text-white/85 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer"
           >
             Explore the professional pathways
             <span

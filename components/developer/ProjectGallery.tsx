@@ -74,7 +74,7 @@ export function ProjectGallery({ projects }: ProjectGalleryProps) {
         </div>
       ) : (
         <p className="rounded-xl border border-white/10 bg-surface-strong p-6 text-slate-300">
-          No verified projects are available in this category.
+          No projects are listed in this category.
         </p>
       )}
     </div>

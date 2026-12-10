@@ -22,7 +22,9 @@ export function DeveloperCredentials() {
 
   return (
     <section
-      className="border-b border-white/10 py-16 sm:py-20"
+      id="credentials"
+      tabIndex={-1}
+      className="scroll-mt-24 border-b border-white/10 py-16 sm:py-20"
       aria-labelledby="developer-credentials-heading"
     >
       <div className="site-container">
@@ -36,11 +38,37 @@ export function DeveloperCredentials() {
           <div className="mt-8 grid gap-4 md:grid-cols-2">
             {verifiedExperience.map((record) => (
               <article
-                key={record.id ?? `${record.role}-${record.organization}`}
+                key={record.id}
                 className="rounded-xl border border-white/10 bg-surface-strong p-6"
               >
                 <h3 className="text-lg font-semibold text-white">{record.role}</h3>
-                <p className="mt-2 text-sm text-slate-300">{record.organization}</p>
+                <p className="mt-2 text-sm text-slate-300">
+                  {[
+                    record.organization,
+                    [record.startDate, record.endDate].filter(Boolean).join(" – "),
+                    record.employmentType,
+                    record.location,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+                {record.summary ? (
+                  <p className="mt-4 text-sm leading-6 text-slate-300">{record.summary}</p>
+                ) : null}
+                {record.responsibilities?.length ? (
+                  <ul className="mt-4 list-inside list-disc space-y-1 text-sm text-slate-300">
+                    {record.responsibilities.map((responsibility) => (
+                      <li key={responsibility}>{responsibility}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {record.achievements?.length ? (
+                  <ul className="mt-4 list-inside list-disc space-y-1 text-sm text-slate-300">
+                    {record.achievements.map((achievement) => (
+                      <li key={achievement}>{achievement}</li>
+                    ))}
+                  </ul>
+                ) : null}
                 {record.technologies?.length ? (
                   <p className="mt-4 text-sm text-slate-400">
                     {record.technologies.join(" · ")}
@@ -58,10 +86,14 @@ export function DeveloperCredentials() {
             <h3 className="text-lg font-semibold text-white">
               {record.qualification}
             </h3>
-            <p className="mt-2 text-sm text-slate-300">{record.institution}</p>
-            {record.field || record.period ? (
+            <p className="mt-2 text-sm text-slate-300">
+              {[record.institution, record.field, record.period]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            {record.completed ? (
               <p className="mt-2 text-sm text-slate-400">
-                {[record.field, record.period].filter(Boolean).join(" · ")}
+                Completed
               </p>
             ) : null}
           </article>

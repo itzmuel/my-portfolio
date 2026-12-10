@@ -20,7 +20,7 @@ export function SiteFooter({ label, links, tone }: SiteFooterProps) {
         © {new Date().getFullYear()} {portfolioProfile.name}
         {label ? ` - ${label}` : ""}
       </p>
-      <div className="flex gap-8">
+      <div className="flex flex-wrap gap-8">
         {links.map((link) => (
           <Link key={link.href} href={link.href} className={toneClasses[tone]}>
             {link.label}

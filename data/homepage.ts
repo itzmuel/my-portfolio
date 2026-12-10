@@ -1,5 +1,8 @@
 import { marketingCampaigns } from "@/data/marketing";
-import { softwareProjects } from "@/data/projects";
+import {
+  homepageFeaturedProjectIds,
+  softwareProjects,
+} from "@/data/projects";
 import type {
   CareerPathContent,
   CredibilityHighlight,
@@ -52,14 +55,18 @@ export const credibilityHighlights = [
   },
 ] satisfies readonly CredibilityHighlight[];
 
-const featuredProjectIds = new Set(["fixmycity"]);
+const featuredProjectIds = new Set<string>(homepageFeaturedProjectIds);
 
 const featuredSoftwareProjects: FeaturedWorkItem[] = softwareProjects.flatMap(
-  (project) =>
-    featuredProjectIds.has(project.id) &&
+  (project) => {
+    const destination =
+      project.caseStudyUrl ?? project.liveDemoUrl ?? project.repository;
+    return featuredProjectIds.has(project.id) &&
+    project.featured &&
+    project.visibility === "public" &&
     project.verificationStatus === "verified" &&
     project.summary &&
-    project.href
+    destination
       ? [
           {
             id: project.id,
@@ -68,11 +75,13 @@ const featuredSoftwareProjects: FeaturedWorkItem[] = softwareProjects.flatMap(
             category: project.category,
             description: project.summary,
             image: project.image,
-            href: project.href,
+            href: destination,
+            external: !destination.startsWith("/"),
             technologies: project.technologies,
           },
         ]
-      : [],
+      : [];
+  },
 );
 
 const featuredMarketingCampaigns: FeaturedWorkItem[] = marketingCampaigns.flatMap(

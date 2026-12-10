@@ -7,28 +7,29 @@ export function DeveloperContact() {
     <footer
       id="contact"
       tabIndex={-1}
-      className="scroll-mt-24 bg-[#040a13] py-16 sm:py-20"
+      className="scroll-mt-24 bg-background py-16 sm:py-20"
       aria-labelledby="developer-contact-heading"
     >
       <div className="site-container">
         <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-developer-light">
               Contact
             </p>
             <h2
               id="developer-contact-heading"
-              className="mt-3 max-w-3xl text-4xl font-semibold tracking-[-0.06em] text-white sm:text-5xl"
+              className="mt-3 max-w-3xl break-words text-4xl font-semibold tracking-[-0.06em] text-white sm:text-5xl"
             >
               Let&apos;s build something useful.
             </h2>
             <p className="mt-4 max-w-xl leading-7 text-slate-300">
-              Have a mobile or web product in mind? I&apos;d be glad to hear about it.
+              I&apos;m open to software engineering opportunities and conversations about
+              building useful mobile and web products.
             </p>
           </div>
           <a
             href={`mailto:${portfolioProfile.email}`}
-            className="site-button w-fit bg-developer px-6 py-3 text-white hover:bg-developer/90"
+            className="site-button w-fit max-w-full break-words bg-developer px-6 py-3 text-white hover:bg-developer/90"
           >
             Email Samuel
             <span className="sr-only"> at {portfolioProfile.email}</span>

@@ -12,13 +12,13 @@ export function HomeContact() {
     >
       <div className="site-container">
         <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-marketing-light">
               Get in touch
             </p>
             <h2
               id="home-contact-title"
-              className="mt-4 max-w-3xl text-4xl font-semibold leading-[1.03] tracking-[-0.06em] text-white sm:text-5xl"
+              className="mt-4 max-w-3xl break-words text-4xl font-semibold leading-[1.03] tracking-[-0.06em] text-white sm:text-5xl"
             >
               Let&apos;s build something meaningful.
             </h2>
@@ -30,7 +30,7 @@ export function HomeContact() {
           <ActionLink
             href={`mailto:${portfolioProfile.email}`}
             variant="light"
-            className="min-h-12 justify-self-start px-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-marketing"
+            className="min-h-12 max-w-full whitespace-normal break-words justify-self-start px-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-marketing"
           >
             Contact Samuel
             <span aria-hidden="true" className="ml-3">↗</span>
@@ -56,7 +56,7 @@ export function HomeContact() {
           </a>
           <a
             href={`mailto:${portfolioProfile.email}`}
-            className="min-h-11 rounded-sm py-3 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer"
+            className="min-h-11 max-w-full break-all rounded-sm py-3 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer"
           >
             {portfolioProfile.email}
           </a>

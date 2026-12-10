@@ -1,11 +1,34 @@
 export type VerificationStatus = "verified" | "needs-owner-confirmation";
 
 export type ProjectLifecycleStatus =
-  | "in-progress"
   | "completed"
+  | "in-progress"
+  | "prototype"
+  | "concept"
   | "planned"
-  | "paused"
-  | "needs-owner-confirmation";
+  | "paused";
+
+export type ProjectType =
+  | "personal"
+  | "academic"
+  | "capstone"
+  | "client"
+  | "professional";
+
+export type ProjectDeploymentStatus =
+  | "deployed"
+  | "not-deployed"
+  | "unconfirmed";
+
+export type ProjectVisibility = "public" | "confidential" | "unconfirmed";
+
+export interface VerificationSource {
+  kind: "repository" | "owner" | "deployment";
+  status: VerificationStatus;
+  label: string;
+  href?: string;
+  claims?: readonly string[];
+}
 
 export type ProjectFeatureStatus =
   | "repository-documented"
@@ -47,25 +70,45 @@ export interface SoftwareProject {
   id: string;
   name: string;
   category: string;
+  projectType?: ProjectType;
+  projectTypeVerificationStatus?: VerificationStatus;
+  lifecycleStatus?: ProjectLifecycleStatus;
+  lifecycleVerificationStatus?: VerificationStatus;
+  role?: string;
+  contribution?: string;
+  roleVerificationStatus?: VerificationStatus;
   summary?: string;
   technologies?: readonly string[];
   technologyGroups?: readonly TechnologyGroup[];
-  image: string;
+  image?: string;
   imageAlt?: string;
-  href?: string;
+  caseStudyUrl?: string;
+  liveDemoUrl?: string;
   repository?: string;
-  lifecycleStatus?: ProjectLifecycleStatus;
+  featured?: boolean;
+  visibility: ProjectVisibility;
+  deploymentStatus?: ProjectDeploymentStatus;
+  deploymentVerificationStatus?: VerificationStatus;
   features?: readonly ProjectFeature[];
   screenshots?: readonly ProjectScreenshot[];
   verificationStatus: VerificationStatus;
+  verificationSources?: readonly VerificationSource[];
   verificationNotes?: readonly string[];
 }
 
 export interface ProfessionalExperience {
-  id?: string;
+  id: string;
   role: string;
   organization: string;
+  startDate?: string;
+  endDate?: string;
+  employmentType?: string;
+  location?: string;
+  summary?: string;
+  responsibilities?: readonly string[];
+  achievements?: readonly string[];
   technologies?: readonly string[];
+  verificationSources?: readonly VerificationSource[];
   verificationStatus: VerificationStatus;
   verificationNotes: readonly string[];
 }
@@ -85,7 +128,6 @@ export interface DeveloperCapability {
   id: string;
   title: string;
   description: string;
-  items: readonly string[];
   evidence: readonly EvidenceReference[];
   projectIds: readonly string[];
   verificationStatus: VerificationStatus;
@@ -97,6 +139,8 @@ export interface EducationRecord {
   qualification?: string;
   field?: string;
   period?: string;
+  completed?: boolean;
+  verificationSources?: readonly VerificationSource[];
   verificationStatus: VerificationStatus;
   verificationNotes: readonly string[];
 }
@@ -107,6 +151,7 @@ export interface RecognitionRecord {
   projectId?: string;
   awardingBody?: string;
   year?: string;
+  verificationSources?: readonly VerificationSource[];
   verificationStatus: VerificationStatus;
   verificationNotes: readonly string[];
 }
@@ -158,8 +203,9 @@ interface FeaturedWorkBase {
   id: string;
   title: string;
   description: string;
-  image: string;
+  image?: string;
   href: string;
+  external?: boolean;
 }
 
 export type FeaturedWorkItem =

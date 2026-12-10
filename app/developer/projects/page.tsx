@@ -8,17 +8,17 @@ import { publicSoftwareProjects } from "@/data/projects";
 export const metadata: Metadata = {
   title: `Software Projects | ${portfolioProfile.name}`,
   description:
-    "Browse software projects with verified scope, accurate summaries, and working destinations.",
+    "Selected applications, tools, and experiments built across software engineering.",
 };
 
 export default function DeveloperProjectsPage() {
   return (
-    <main className="min-h-screen bg-[#02050d] py-10 text-white">
+    <main className="min-h-screen bg-background py-10 text-white">
       <div className="site-container">
         <SectionHeading
           title="Project Gallery"
           headingLevel="h1"
-          description="Only work with verified scope, an accurate summary, and a working destination is shown here. Additional projects remain unpublished until confirmed."
+          description="A collection of applications, tools, and experiments across software engineering."
           eyebrow="Developer Portfolio"
           action={
             <ActionLink href="/developer" variant="secondary" className="rounded-full px-4 py-2 text-sm">
@@ -28,9 +28,9 @@ export default function DeveloperProjectsPage() {
           className="mb-10"
         />
 
-        <section aria-labelledby="verified-projects-heading">
-          <h2 id="verified-projects-heading" className="sr-only">
-            Verified software projects
+        <section aria-labelledby="software-projects-heading">
+          <h2 id="software-projects-heading" className="sr-only">
+            Software projects
           </h2>
           <ProjectGallery projects={publicSoftwareProjects} />
         </section>

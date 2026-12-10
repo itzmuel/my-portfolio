@@ -13,7 +13,7 @@ import { portfolioProfile } from "@/data/profile";
 export const metadata: Metadata = {
   title: `Software Developer | ${portfolioProfile.name}`,
   description:
-    "Selected software work, evidence-backed technical capabilities, and contact information for Samuel Onyenwe.",
+    "Selected software projects, engineering capabilities, and contact information for Samuel Onyenwe.",
 };
 
 export default function DeveloperPage() {

@@ -3,34 +3,49 @@ import Link from "next/link";
 import Image from "next/image";
 import { softwareProjects } from "@/data/projects";
 import { portfolioProfile } from "@/data/profile";
-import type { SoftwareProject } from "@/types/portfolio";
 
-function getFixMyCityProject(): SoftwareProject {
-  const project = softwareProjects.find((item) => item.id === "fixmycity");
-  if (!project) {
-    throw new Error("The FixMyCity project record is missing.");
-  }
-  return project;
-}
-
-const fixMyCityProject = getFixMyCityProject();
+const fixMyCityProject = softwareProjects.find((item) => item.id === "fixmycity");
 
 export const metadata: Metadata = {
-  title: `${fixMyCityProject.name} Case Study | ${portfolioProfile.name}`,
+  title: `${fixMyCityProject?.name ?? "Project"} Case Study | ${portfolioProfile.name}`,
   description:
-    "Repository-documented features, technology, and status notes for the FixMyCity Flutter mobile app.",
+    fixMyCityProject?.summary ??
+    `Selected software project work by ${portfolioProfile.name}.`,
 };
 
 const stack =
-  fixMyCityProject.technologyGroups?.flatMap((group) =>
+  fixMyCityProject?.technologyGroups?.flatMap((group) =>
     group.items.map((technology) => [group.category, technology] as const),
   ) ?? [];
-const screenshots = fixMyCityProject.screenshots ?? [];
+const screenshots = fixMyCityProject?.screenshots ?? [];
+const mobileStack =
+  fixMyCityProject?.technologyGroups?.find(
+    (group) => group.category === "Mobile development",
+  )?.items ?? [];
 
 export default function FixMyCityCaseStudyPage() {
+  if (!fixMyCityProject) {
+    return (
+      <main className="min-h-screen bg-background px-6 py-20 text-white">
+        <div className="site-container">
+          <h1 className="text-3xl font-semibold">Project details unavailable</h1>
+          <p className="mt-4 max-w-xl text-slate-300">
+            This project is not currently included in the portfolio.
+          </p>
+          <Link
+            href="/developer"
+            className="mt-6 inline-flex min-h-11 items-center rounded-md border border-white/15 px-4 text-sm text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer"
+          >
+            Back to Developer Portfolio
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
   return (
-    <main className="min-h-screen bg-[#02050d] text-white">
-      <header className="border-b border-white/10 bg-black/50 backdrop-blur-xl">
+    <main className="min-h-screen bg-background text-white">
+      <header className="border-b border-white/10 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
           <div>
             <p className="text-xs uppercase tracking-[0.24em] text-developer-light">Case Study</p>
@@ -52,18 +67,18 @@ export default function FixMyCityCaseStudyPage() {
           <div>
             <h2 className="text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Project Overview</h2>
             <p className="mt-6 text-lg leading-8 text-white/75 sm:text-xl sm:leading-9">
-              The public repository describes a Flutter app for residents to report city issues,
-              track their reports, and browse community submissions. Current lifecycle and
-              deployment status are not confirmed.
+              {fixMyCityProject.summary}
             </p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
+          <div className="rounded-2xl border border-white/10 bg-surface-strong p-6">
             <p className="text-xs uppercase tracking-[0.2em] text-white/55">Project Details</p>
             <dl className="mt-4 space-y-3 text-sm text-white/80">
-              <div className="flex justify-between gap-4">
-                <dt className="text-white/55">Mobile stack</dt>
-                <dd>Flutter + Dart</dd>
-              </div>
+              {mobileStack.length > 0 ? (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-white/55">Mobile stack</dt>
+                  <dd>{mobileStack.join(" + ")}</dd>
+                </div>
+              ) : null}
               {fixMyCityProject.repository ? (
                 <div className="flex justify-between gap-4">
                   <dt className="text-white/55">Repository</dt>
@@ -86,25 +101,11 @@ export default function FixMyCityCaseStudyPage() {
 
       <section className="border-b border-white/10 px-6 py-14">
         <div className="mx-auto w-full max-w-6xl">
-          <h2 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">Project Status</h2>
-          <p className="mt-5 max-w-4xl text-white/70">
-            The repository documents app flows and its listed technologies. Project lifecycle,
-            release history, and deployment status still require owner confirmation.
-          </p>
-        </div>
-      </section>
-
-      <section className="border-b border-white/10 px-6 py-14">
-        <div className="mx-auto w-full max-w-6xl">
-          <h2 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">App Screenshots</h2>
-          <p className="mt-4 max-w-4xl text-white/70">
-            These screens are labeled to match their visible content. The project&apos;s current
-            lifecycle and deployment status have not been confirmed.
-          </p>
+          <h2 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">App Screens</h2>
           <div className="mt-8 grid gap-5 md:grid-cols-2">
             {screenshots.map((shot) => (
-              <article key={shot.title} className="rounded-2xl border border-white/10 bg-white/5 p-6">
-                <div className="relative mb-4 mx-auto w-full max-w-[240px] overflow-hidden rounded-xl border border-white/10 bg-black/25 sm:max-w-[260px]">
+              <article key={shot.title} className="rounded-2xl border border-white/10 bg-surface-strong p-6">
+                <div className="relative mx-auto mb-4 w-full max-w-[240px] overflow-hidden rounded-xl border border-white/10 bg-background sm:max-w-[260px]">
                   <Image
                     src={shot.src}
                     alt={shot.alt}
@@ -124,23 +125,18 @@ export default function FixMyCityCaseStudyPage() {
       <section className="border-b border-white/10 px-6 py-14">
         <div className="mx-auto w-full max-w-6xl">
           <h2 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">Project Scope</h2>
-          <p className="mt-5 max-w-5xl text-white/72">
-            The public project repository documents a Flutter mobile app for citizen issue
-            reporting, including account access, report submission, personal report tracking,
-            and community reports. These documented flows do not establish deployment or
-            production status.
-          </p>
           <div className="mt-8 grid gap-6 md:grid-cols-2">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
+            <div className="rounded-2xl border border-white/10 bg-surface-strong p-6">
               <h3 className="text-xl font-semibold text-developer-light">Mobile Application</h3>
-              <p className="mt-4 text-white/72">
-                Technology: Flutter and Dart. The repository also documents Supabase services,
-                navigation, location, and photo-selection packages.
-              </p>
+              {mobileStack.length > 0 ? (
+                <p className="mt-4 text-white/72">
+                  Mobile technologies: {mobileStack.join(" · ")}.
+                </p>
+              ) : null}
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
+            <div className="rounded-2xl border border-white/10 bg-surface-strong p-6">
               <h3 className="text-xl font-semibold text-developer-light">
-                Repository-documented features
+                Core application features
               </h3>
               <ul className="mt-4 space-y-3 text-sm leading-6 text-white/72">
                 {(fixMyCityProject.features ?? [])
@@ -154,10 +150,6 @@ export default function FixMyCityCaseStudyPage() {
               </ul>
             </div>
           </div>
-          <p className="mt-6 text-sm text-white/60">
-            A separate dashboard, production deployment, and operational status have not been
-            confirmed.
-          </p>
         </div>
       </section>
 
@@ -189,8 +181,7 @@ export default function FixMyCityCaseStudyPage() {
         <div className="mx-auto w-full max-w-6xl">
           <h2 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">Conclusion</h2>
           <p className="mt-4 max-w-5xl text-white/72">
-            FixMyCity is a citizen issue reporting project using Flutter and Dart for its mobile
-            application. Further project details are pending owner confirmation.
+            FixMyCity connects residents with a clear way to submit and follow city issue reports.
           </p>
         </div>
       </section>

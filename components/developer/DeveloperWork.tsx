@@ -1,20 +1,22 @@
 import Link from "next/link";
 import { FixMyCityShowcase } from "@/components/developer/FixMyCityShowcase";
-import { softwareProjects } from "@/data/projects";
+import { ProjectCard } from "@/components/project-card";
+import {
+  developerProjectConfiguration,
+  publicSoftwareProjects,
+} from "@/data/projects";
 import type { SoftwareProject } from "@/types/portfolio";
 
-function getVerifiedFixMyCityProject(): SoftwareProject {
-  const project = softwareProjects.find(
-    (item) => item.id === "fixmycity" && item.verificationStatus === "verified",
-  );
-  if (!project) {
-    throw new Error("The verified FixMyCity project record is missing.");
-  }
-  return project;
-}
-
 export function DeveloperWork() {
-  const project = getVerifiedFixMyCityProject();
+  const project =
+    publicSoftwareProjects.find(
+      (item) => item.id === developerProjectConfiguration.flagshipProjectId,
+    ) ??
+    publicSoftwareProjects.find((item) => item.featured) ??
+    publicSoftwareProjects[0];
+  const selectedProjects = developerProjectConfiguration.selectedProjectIds
+    .map((id) => publicSoftwareProjects.find((item) => item.id === id))
+    .filter((item): item is SoftwareProject => Boolean(item && item.id !== project?.id));
 
   return (
     <section
@@ -31,9 +33,9 @@ export function DeveloperWork() {
             </p>
             <h2
               id="developer-work-heading"
-              className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-white sm:text-4xl"
+              className="mt-3 break-words text-3xl font-semibold tracking-[-0.05em] text-white sm:text-4xl"
             >
-              A civic product, grounded in its source.
+              Building technology for better communities.
             </h2>
           </div>
           <Link
@@ -43,7 +45,32 @@ export function DeveloperWork() {
             Browse the project gallery <span aria-hidden="true">→</span>
           </Link>
         </div>
-        <FixMyCityShowcase project={project} />
+        {project ? (
+          <>
+            {project.id === "fixmycity" ? (
+              <FixMyCityShowcase project={project} />
+            ) : (
+              <ProjectCard project={project} headingLevel="h3" />
+            )}
+            {selectedProjects.length > 0 ? (
+              <div className="mt-12">
+                <h3 className="mb-6 text-2xl font-semibold tracking-[-0.04em] text-white">
+                  More selected projects
+                </h3>
+                <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                  {selectedProjects.map((selectedProject) => (
+                    <ProjectCard
+                      key={selectedProject.id}
+                      project={selectedProject}
+                      compact
+                      headingLevel="h4"
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </>
+        ) : null}
       </div>
     </section>
   );

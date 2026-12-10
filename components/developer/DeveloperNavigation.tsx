@@ -3,13 +3,27 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { portfolioProfile } from "@/data/profile";
+import { educationRecords, recognitionRecords } from "@/data/developer";
+import { professionalExperience } from "@/data/experience";
 
-const links = [
+const baseLinks = [
   { label: "Work", href: "#work" },
   { label: "Capabilities", href: "#capabilities" },
   { label: "Skills", href: "#skills" },
   { label: "Contact", href: "#contact" },
 ] as const;
+
+const hasPublishedCredentials = [
+  ...educationRecords,
+  ...recognitionRecords,
+  ...professionalExperience,
+].some((record) => record.verificationStatus === "verified");
+const links = [
+  ...baseLinks,
+  ...(hasPublishedCredentials
+    ? [{ label: "Experience & education", href: "#credentials" }]
+    : []),
+];
 
 function focusAnchorTarget(href: string) {
   if (!href.startsWith("#")) {
@@ -48,7 +62,7 @@ export function DeveloperNavigation() {
 
   return (
     <header
-      className="sticky top-0 z-50 border-b border-white/10 bg-[#06111f]/90 backdrop-blur-xl"
+      className="sticky top-0 z-50 border-b border-white/10 bg-background/90 backdrop-blur-xl"
       onKeyDown={(event) => {
         if (event.key === "Escape" && isMenuOpen) {
           event.preventDefault();
@@ -115,7 +129,7 @@ export function DeveloperNavigation() {
         ref={menuRef}
         id="developer-mobile-menu"
         hidden={!isMenuOpen}
-        className="border-t border-white/10 bg-[#06111f] md:hidden"
+        className="border-t border-white/10 bg-background md:hidden"
       >
         <div className="site-container flex flex-col py-2">
           {links.map((link) => (

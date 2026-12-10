@@ -1,14 +1,33 @@
+import { developerTechnicalSkills } from "@/data/developer";
+import { softwareProjects } from "@/data/projects";
+
+const fixMyCity = softwareProjects.find(
+  (project) =>
+    project.id === "fixmycity" &&
+    project.visibility === "public" &&
+    project.verificationStatus === "verified",
+);
+const mobileStack = fixMyCity?.technologyGroups?.find(
+  (group) => group.category === "Mobile development",
+)?.items;
+const webStack = developerTechnicalSkills.find(
+  (group) => group.title === "Web development" && group.verificationStatus === "verified",
+)?.items;
 const evidence = [
-  { label: "Mobile app", value: "Flutter · Dart" },
-  { label: "Documented product", value: "Civic issue reporting" },
-  { label: "Web stack", value: "Next.js · TypeScript" },
-] as const;
+  ...(mobileStack?.length
+    ? [{ label: "Mobile stack", value: mobileStack.slice(0, 2).join(" · ") }]
+    : []),
+  ...(fixMyCity ? [{ label: "Project area", value: fixMyCity.category }] : []),
+  ...(webStack?.length
+    ? [{ label: "Web stack", value: webStack.slice(0, 2).join(" · ") }]
+    : []),
+];
 
 export function DeveloperEvidenceStrip() {
   return (
     <section
       className="border-b border-white/10 bg-white/[0.02]"
-      aria-label="Evidence-backed work and technologies"
+      aria-label="Project work and technologies"
     >
       <div className="site-container grid gap-5 py-6 sm:grid-cols-3 sm:gap-8">
         {evidence.map((item) => (

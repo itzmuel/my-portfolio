@@ -29,13 +29,13 @@ export function DeveloperCapabilities() {
           </p>
           <h2
             id="developer-capabilities-heading"
-            className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-white sm:text-4xl"
+            className="mt-3 break-words text-3xl font-semibold tracking-[-0.05em] text-white sm:text-4xl"
           >
-            Engineering grounded in real projects.
+            Engineering for real-world workflows.
           </h2>
           <p className="mt-4 leading-7 text-slate-300">
-            These capability areas are included because their technologies and
-            workflows appear in the portfolio or FixMyCity source materials.
+            I build practical mobile and web experiences that help people complete
+            everyday tasks with clear, dependable workflows.
           </p>
         </div>
 
@@ -43,20 +43,20 @@ export function DeveloperCapabilities() {
           {visibleCapabilities.map((capability, index) => (
             <article
               key={capability.id}
-              className="rounded-xl border border-white/10 bg-surface-strong p-5 sm:p-6"
+              className="min-w-0 rounded-xl border border-white/10 bg-surface-strong p-5 sm:p-6"
             >
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-developer-light">
                 {String(index + 1).padStart(2, "0")}
               </p>
-              <h3 className="mt-4 text-xl font-semibold tracking-[-0.03em] text-white">
+              <h3 className="mt-4 break-words text-xl font-semibold tracking-[-0.03em] text-white">
                 {capability.title}
               </h3>
-              <p className="mt-3 text-sm leading-6 text-slate-300">
+              <p className="mt-3 break-words text-sm leading-6 text-slate-300">
                 {capability.description}
               </p>
               <div className="mt-5 border-t border-white/10 pt-4">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500">
-                  Evidence
+                  Related work
                 </p>
                 <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs">
                   {capability.evidence.map((reference) => (

@@ -3,7 +3,7 @@ import { developerApproach } from "@/data/developer";
 export function DeveloperApproach() {
   return (
     <section
-      className="border-b border-white/10 bg-[#050c17] py-16 sm:py-20"
+      className="border-b border-white/10 bg-background py-16 sm:py-20"
       aria-labelledby="developer-approach-heading"
     >
       <div className="site-container">

@@ -78,19 +78,19 @@ export function CareerPathCard({
 
       <Link
         href={path.href}
-        className={`relative z-10 flex min-w-0 flex-1 flex-col justify-end rounded-xl p-6 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] sm:p-8 lg:p-9 ${tone.focus}`}
+        className={`relative z-10 flex min-w-0 flex-1 flex-col justify-end rounded-xl p-4 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] sm:p-8 lg:p-9 ${tone.focus}`}
       >
         <div className="min-w-0">
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-slate-200/85">
+          <p className="break-words font-mono text-[11px] uppercase tracking-[0.2em] text-slate-200/85">
             {path.number} <span className="px-1 text-white/35">/</span> {path.discipline}
           </p>
           <h3 className="mt-4 max-w-xl break-words text-3xl font-semibold leading-[1.02] tracking-[-0.055em] text-white sm:text-4xl lg:text-[2.75rem]">
             <span className={tone.title}>{path.title}</span>
           </h3>
-          <p className="mt-4 max-w-xl text-sm leading-6 text-slate-200 sm:text-base sm:leading-7">
+          <p className="mt-4 max-w-xl break-words text-sm leading-6 text-slate-200 sm:text-base sm:leading-7">
             {path.description}
           </p>
-          <span className={`mt-6 inline-flex min-h-11 items-center gap-3 text-sm font-semibold ${tone.link}`}>
+          <span className={`mt-6 inline-flex min-h-11 max-w-full flex-wrap items-center gap-3 break-words text-sm font-semibold ${tone.link}`}>
             {path.cta}
             <span
               aria-hidden="true"

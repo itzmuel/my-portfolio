@@ -28,7 +28,7 @@ export default function MarketingPage() {
             loading="eager"
             fetchPriority="high"
             sizes="100vw"
-            className="object-cover blur-[8px] scale-110 opacity-45"
+            className="object-cover blur-[8px] opacity-45"
           />
           <div className="marketing-overlay absolute inset-0" />
         </div>
@@ -163,7 +163,7 @@ export default function MarketingPage() {
           <h2 className="text-6xl font-semibold tracking-[-0.05em] sm:text-7xl">Ready to scale?</h2>
           <a
             href={`mailto:${portfolioProfile.email}`}
-            className="mt-8 inline-block max-w-full break-all text-2xl font-semibold text-white/75 underline decoration-marketing underline-offset-8 sm:break-normal sm:text-4xl md:text-6xl"
+            className="mt-8 inline-block max-w-full break-all text-2xl font-semibold text-white/75 underline decoration-marketing underline-offset-8 sm:break-normal sm:text-4xl md:text-4xl lg:text-6xl"
           >
             {portfolioProfile.email}
           </a>

@@ -2,29 +2,9 @@ import type {
   DeveloperCapability,
   EducationRecord,
   RecognitionRecord,
+  TechnicalSkillGroup,
 } from "@/types/portfolio";
 import { softwareProjects } from "@/data/projects";
-
-function getFixMyCityTechnologyGroup(category: string): readonly string[] {
-  const project = softwareProjects.find((item) => item.id === "fixmycity");
-  if (!project) {
-    throw new Error("The FixMyCity project record is missing.");
-  }
-  const group = project.technologyGroups?.find(
-    (item) => item.category === category,
-  );
-  if (!group) {
-    throw new Error(`The FixMyCity technology group "${category}" is missing.`);
-  }
-  return group.items;
-}
-
-const portfolioWebTechnologies = ["Next.js", "React", "TypeScript"] as const;
-const portfolioInterfaceTechnologies = [
-  "Tailwind CSS v4",
-  "CSS",
-  "Framer Motion",
-] as const;
 
 const fixMyCityEvidence = [
   { label: "FixMyCity case study", href: "/developer/fixmycity" },
@@ -35,13 +15,23 @@ const portfolioEvidence = [
   { label: "Portfolio source repository", href: "https://github.com/itzmuel/my-portfolio" },
 ] as const;
 
+const adminDashboardEvidence = [
+  {
+    label: "FixMyCity Admin Dashboard repository",
+    href: "https://github.com/itzmuel/fixmycity_admin_dashboard",
+  },
+] as const;
+
+const convoyEvidence = [
+  { label: "Convoy source repository", href: "https://github.com/itzmuel/convoy_app" },
+] as const;
+
 export const developerCapabilities: readonly DeveloperCapability[] = [
   {
     id: "mobile-development",
-    title: "Flutter mobile development",
+    title: "Mobile applications",
     description:
-      "Mobile application code and documented report flows for a civic issue-reporting project.",
-    items: getFixMyCityTechnologyGroup("Mobile development"),
+      "Build cross-platform experiences for people reporting local issues and following their submitted reports.",
     evidence: fixMyCityEvidence,
     projectIds: ["fixmycity"],
     verificationStatus: "verified",
@@ -50,60 +40,115 @@ export const developerCapabilities: readonly DeveloperCapability[] = [
     id: "web-development",
     title: "Web application development",
     description:
-      "A typed, component-based portfolio built with the React and Next.js App Router.",
-    items: portfolioWebTechnologies,
+      "Create responsive interfaces with clear navigation, structured content, and accessible interactions.",
     evidence: portfolioEvidence,
     projectIds: [],
     verificationStatus: "verified",
   },
   {
     id: "data-integration",
-    title: "Authentication and data services",
+    title: "Account-based workflows",
     description:
-      "Supabase authentication, Postgres, and storage are listed in the FixMyCity project documentation.",
-    items: getFixMyCityTechnologyGroup("Data services"),
+      "Support account creation, sign-in, and personal views within a mobile application.",
     evidence: fixMyCityEvidence,
     projectIds: ["fixmycity"],
     verificationStatus: "verified",
   },
   {
     id: "location-flows",
-    title: "Location-aware flows",
+    title: "Location-aware reporting",
     description:
-      "Location capture and address resolution are documented for the FixMyCity reporting flow.",
-    items: getFixMyCityTechnologyGroup("Location"),
+      "Capture issue locations and resolve address details as part of a community reporting workflow.",
     evidence: fixMyCityEvidence,
     projectIds: ["fixmycity"],
     verificationStatus: "verified",
   },
   {
     id: "media-flows",
-    title: "Photo-based reporting",
+    title: "Photo-supported workflows",
     description:
-      "The report flow supports photo attachments, documented alongside the mobile application.",
-    items: getFixMyCityTechnologyGroup("Photo reporting"),
+      "Attach images to reports to provide visual context alongside written details.",
     evidence: fixMyCityEvidence,
     projectIds: ["fixmycity"],
     verificationStatus: "verified",
   },
   {
-    id: "interface-engineering",
-    title: "Responsive interface engineering",
+    id: "administrative-report-review",
+    title: "Administrative report review",
     description:
-      "Responsive layouts and reduced-motion-aware interactions in this portfolio implementation.",
-    items: portfolioInterfaceTechnologies,
-    evidence: portfolioEvidence,
-    projectIds: [],
+      "Build dashboard workflows for finding and reviewing submitted community reports.",
+    evidence: adminDashboardEvidence,
+    projectIds: ["fixmycity-admin"],
+    verificationStatus: "verified",
+  },
+  {
+    id: "group-navigation",
+    title: "Group navigation experiences",
+    description:
+      "Create group trip flows with convoy setup, a simulated shared map, chat, and member controls.",
+    evidence: convoyEvidence,
+    projectIds: ["convoy"],
+    verificationStatus: "verified",
+  },
+];
+
+const verifiedProjectTechnologyGroups = softwareProjects
+  .filter(
+    (project) =>
+      project.verificationStatus === "verified" &&
+      project.visibility === "public",
+  )
+  .flatMap((project) =>
+    (project.technologyGroups ?? []).map((group) => ({
+      title: group.category,
+      items: group.items,
+      verificationStatus: "verified" as const,
+    })),
+  );
+
+export const developerTechnicalSkills: readonly TechnicalSkillGroup[] = [
+  ...verifiedProjectTechnologyGroups,
+  {
+    title: "Web development",
+    items: ["Next.js", "React", "TypeScript", "Tailwind CSS v4", "Framer Motion"],
     verificationStatus: "verified",
   },
 ];
 
 export const educationRecords: readonly EducationRecord[] = [
   {
-    id: "education-record-to-confirm",
+    id: "conestoga-mobile-web-development",
+    institution: "Conestoga College",
+    qualification: "Diploma",
+    field: "Mobile and Web Development",
+    completed: true,
+    verificationSources: [
+      {
+        kind: "owner",
+        status: "needs-owner-confirmation",
+        label: "Owner-provided education record; confirm official qualification wording",
+      },
+    ],
     verificationStatus: "needs-owner-confirmation",
     verificationNotes: [
-      "Confirm the institution, qualification, field of study, and dates before adding an education record.",
+      "Confirm the official diploma name and graduation status; add dates only if supplied.",
+    ],
+  },
+  {
+    id: "covenant-marketing",
+    institution: "Covenant University",
+    qualification: "Bachelor of Science",
+    field: "Marketing",
+    verificationSources: [
+      {
+        kind: "owner",
+        status: "needs-owner-confirmation",
+        label: "Owner-provided education record; confirm official qualification wording",
+      },
+    ],
+    verificationStatus: "needs-owner-confirmation",
+    verificationNotes: [
+      "Confirm the official degree title and completion status; add dates only if supplied.",
     ],
   },
 ];
@@ -113,6 +158,13 @@ export const recognitionRecords: readonly RecognitionRecord[] = [
     id: "fixmycity-best-project",
     title: "Best Project (Capstone) — FixMyCity",
     projectId: "fixmycity",
+    verificationSources: [
+      {
+        kind: "owner",
+        status: "needs-owner-confirmation",
+        label: "Owner-reported recognition; confirm exact award wording and awarding body",
+      },
+    ],
     verificationStatus: "needs-owner-confirmation",
     verificationNotes: [
       "Confirm the exact award wording, awarding organization, date, and project attribution before publishing.",
@@ -132,8 +184,8 @@ export const developerApproach = [
       "Favor readable structure, predictable navigation, and useful feedback across screen sizes.",
   },
   {
-    title: "Separate evidence from assumptions",
+    title: "Make the scope clear",
     description:
-      "Describe what the code and project materials support, and leave unconfirmed scope explicit.",
+      "Keep project goals, confirmed features, and future ideas distinct.",
   },
 ] as const;
