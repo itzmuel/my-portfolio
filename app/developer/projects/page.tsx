@@ -3,7 +3,7 @@ import { ActionLink } from "@/components/action-link";
 import { ProjectGallery } from "@/components/developer/ProjectGallery";
 import { SectionHeading } from "@/components/section-heading";
 import { portfolioProfile } from "@/data/profile";
-import { publicSoftwareProjects } from "@/data/projects";
+import { publicSoftwareProjectData } from "@/data/projects";
 
 export const metadata: Metadata = {
   title: `Software Projects | ${portfolioProfile.name}`,
@@ -32,7 +32,7 @@ export default function DeveloperProjectsPage() {
           <h2 id="software-projects-heading" className="sr-only">
             Software projects
           </h2>
-          <ProjectGallery projects={publicSoftwareProjects} />
+          <ProjectGallery projects={publicSoftwareProjectData} />
         </section>
       </div>
     </main>

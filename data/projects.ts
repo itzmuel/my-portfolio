@@ -1,4 +1,4 @@
-import type { SoftwareProject } from "@/types/portfolio";
+import type { PublicSoftwareProject, SoftwareProject } from "@/types/portfolio";
 
 const fixMyCityTechnologyGroups = [
   { category: "Mobile development", items: ["Flutter", "Dart", "go_router"] },
@@ -81,28 +81,28 @@ const projectRecords: readonly SoftwareProject[] = [
     ],
     screenshots: [
       {
-        title: "Home dashboard",
-        src: "/images/projects/fixmycity/screenshots/home-dashboard.png",
-        alt: "FixMyCity home dashboard with recent reports and community statistics",
-        description: "Home dashboard and recent community reports.",
-      },
-      {
-        title: "Report issue",
-        src: "/images/projects/fixmycity/screenshots/report-flow.png",
-        alt: "FixMyCity report issue screen with issue categories",
-        description: "Issue category selection in the report flow.",
-      },
-      {
         title: "My reports",
-        src: "/images/projects/fixmycity/screenshots/my-reports.png",
-        alt: "FixMyCity My Reports list with report statuses",
-        description: "Personal report list and status labels.",
+        src: "/images/projects/fixmycity/screenshots/home-dashboard.png",
+        alt: "FixMyCity My Reports screen listing pothole, graffiti, streetlight and dumping reports",
+        description: "Personal report list with resolved and submitted status labels.",
       },
       {
         title: "Help and safety",
+        src: "/images/projects/fixmycity/screenshots/report-flow.png",
+        alt: "FixMyCity Help and Safety screen with emergency guidance and report categories",
+        description: "Help and safety information for emergency and issue reporting.",
+      },
+      {
+        title: "Home dashboard",
+        src: "/images/projects/fixmycity/screenshots/my-reports.png",
+        alt: "FixMyCity home dashboard with report, community and report issue actions",
+        description: "Home dashboard and community report summary.",
+      },
+      {
+        title: "Report issue",
         src: "/images/projects/fixmycity/screenshots/help-safety.png",
-        alt: "FixMyCity help and safety information",
-        description: "Help content and emergency guidance.",
+        alt: "FixMyCity report issue category selection screen",
+        description: "Issue category selection for potholes, streetlights, graffiti and dumping.",
       },
     ],
     verificationStatus: "verified",
@@ -412,3 +412,30 @@ export const publicSoftwareProjects = softwareProjects.filter(
     Boolean(project.summary?.trim()) &&
     project.verificationSources?.some((source) => source.status === "verified"),
 );
+
+export const publicSoftwareProjectData: readonly PublicSoftwareProject[] =
+  publicSoftwareProjects.map((project) => ({
+    id: project.id,
+    name: project.name,
+    category: project.category,
+    projectType:
+      project.projectTypeVerificationStatus === "verified"
+        ? project.projectType
+        : undefined,
+    lifecycleStatus:
+      project.lifecycleVerificationStatus === "verified"
+        ? project.lifecycleStatus
+        : undefined,
+    summary: project.summary,
+    technologies: project.technologies,
+    image: project.image,
+    imageAlt: project.imageAlt,
+    caseStudyUrl: project.caseStudyUrl,
+    liveDemoUrl: project.liveDemoUrl,
+    repository: project.repository,
+    deploymentStatus:
+      project.deploymentVerificationStatus === "verified" &&
+      project.deploymentStatus !== "unconfirmed"
+        ? project.deploymentStatus
+        : undefined,
+  }));

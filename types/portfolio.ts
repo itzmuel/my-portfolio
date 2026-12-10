@@ -100,6 +100,7 @@ export interface ProfessionalExperience {
   id: string;
   role: string;
   organization: string;
+  marketingRoleRelevance?: readonly string[];
   startDate?: string;
   endDate?: string;
   employmentType?: string;
@@ -180,21 +181,88 @@ export interface RecruiterSkillFocus {
 }
 
 export interface MarketingCapability {
+  id: string;
   title: string;
   description: string;
-  tone: string;
+  supportingCampaignIds?: readonly string[];
+  supportingExperienceIds?: readonly string[];
+  verificationStatus: VerificationStatus;
+  publicVisibility: boolean;
 }
+
+export type CampaignPublicationPermission = "confirmed" | "unconfirmed" | "not-permitted";
+export type CampaignVisibility = "public" | "unconfirmed" | "confidential";
 
 export interface MarketingCampaign {
   id: string;
   title: string;
+  brand?: string;
+  agency?: string;
+  industry?: string;
   category: string;
-  description?: string;
+  period?: string;
+  campaignType?: string;
+  summary?: string;
+  objective?: string;
+  role?: string;
+  contributions?: readonly string[];
+  strategy?: string;
+  deliverables?: readonly string[];
   channels?: readonly string[];
-  image: string;
-  href?: string;
+  outcomes?: readonly string[];
+  media?: readonly string[];
+  image?: string;
+  imageAlt?: string;
+  featured?: boolean;
+  visibility: CampaignVisibility;
+  publicationPermission: CampaignPublicationPermission;
   verificationStatus: VerificationStatus;
+  verificationSources?: readonly VerificationSource[];
   verificationNotes: readonly string[];
+  caseStudyUrl?: string;
+  externalCampaignUrl?: string;
+  description?: string;
+  href?: string;
+}
+
+export interface PublicMarketingCampaign {
+  id: string;
+  title: string;
+  brand?: string;
+  agency?: string;
+  industry?: string;
+  category: string;
+  period?: string;
+  campaignType?: string;
+  summary: string;
+  objective?: string;
+  role?: string;
+  contributions?: readonly string[];
+  strategy?: string;
+  deliverables?: readonly string[];
+  channels?: readonly string[];
+  outcomes?: readonly string[];
+  image?: string;
+  imageAlt?: string;
+  featured?: boolean;
+  caseStudyUrl?: string;
+  externalCampaignUrl?: string;
+}
+
+export interface PublicSoftwareProject {
+  id: string;
+  name: string;
+  category: string;
+  projectType?: ProjectType;
+  lifecycleStatus?: ProjectLifecycleStatus;
+  summary?: string;
+  technologies?: readonly string[];
+  image?: string;
+  imageAlt?: string;
+  caseStudyUrl?: string;
+  liveDemoUrl?: string;
+  repository?: string;
+  deploymentStatus?: "deployed" | "not-deployed";
 }
 
 export interface CareerPathContent {

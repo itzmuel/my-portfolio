@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { SoftwareProject } from "@/types/portfolio";
+import type { PublicSoftwareProject, SoftwareProject } from "@/types/portfolio";
 
 interface ProjectCardProps {
-  project: SoftwareProject;
+  project: SoftwareProject | PublicSoftwareProject;
   compact?: boolean;
   eagerlyLoadImage?: boolean;
   headingLevel?: "h2" | "h3" | "h4";
@@ -17,18 +17,24 @@ export function ProjectCard({
 }: ProjectCardProps) {
   const Heading = headingLevel ?? (compact ? "h3" : "h2");
   const projectType =
-    project.projectTypeVerificationStatus === "verified"
-      ? project.projectType
-      : undefined;
+    "projectTypeVerificationStatus" in project
+      ? project.projectTypeVerificationStatus === "verified"
+        ? project.projectType
+        : undefined
+      : project.projectType;
   const lifecycleStatus =
-    project.lifecycleVerificationStatus === "verified"
-      ? project.lifecycleStatus
-      : undefined;
+    "lifecycleVerificationStatus" in project
+      ? project.lifecycleVerificationStatus === "verified"
+        ? project.lifecycleStatus
+        : undefined
+      : project.lifecycleStatus;
   const deploymentStatus =
-    project.deploymentVerificationStatus === "verified" &&
-    project.deploymentStatus !== "unconfirmed"
-      ? project.deploymentStatus
-      : undefined;
+    "deploymentVerificationStatus" in project
+      ? project.deploymentVerificationStatus === "verified" &&
+        project.deploymentStatus !== "unconfirmed"
+        ? project.deploymentStatus
+        : undefined
+      : project.deploymentStatus;
 
   return (
     <article className="min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-surface-strong">

@@ -130,14 +130,16 @@ export const developerCapabilities: readonly DeveloperCapability[] = [
   },
 ];
 
-const normalizedSkills = {
-  "Programming languages": ["C#", "Dart", "Kotlin", "TypeScript"],
-  "Mobile and native development": ["Flutter", "SwiftUI", "watchOS", "Android", "WidgetKit", "Capacitor"],
-  "Web development": ["Next.js", "React", "Tailwind CSS", "Vite", "Node.js"],
-  "Backend and data": ["Supabase", "PostgreSQL", "SQLite", "Dataverse", "LINQ", "JSON", "Keychain", ".NET", "Supabase Auth", "Supabase Storage"],
-  "Cloud and infrastructure": ["AWS", "Terraform", "EC2", "S3", "Lambda"],
-  "Microsoft Power Platform": ["Microsoft Power Platform", "Power Apps", "Power Automate"],
-  "Game development": ["Unity", "C#"],
+const normalizeTechnology = (technology: string) => {
+  const normalized = technology.trim().replace(/^Tailwind CSS v4$/i, "Tailwind CSS");
+  const aliases: Record<string, string> = {
+    Typescript: "TypeScript",
+    Javascript: "JavaScript",
+    ReactJS: "React",
+    NextJS: "Next.js",
+    "Node JS": "Node.js",
+  };
+  return aliases[normalized] ?? normalized;
 };
 
 const publicProjectSkills = softwareProjects
@@ -151,15 +153,36 @@ const experienceSkills = professionalExperience
   .filter((record) => record.verificationStatus === "verified")
   .flatMap((record) => [...(record.technologies ?? [])]);
 
-const confirmedSkills = new Set([...publicProjectSkills, ...experienceSkills, "Next.js", "React", "TypeScript", "Tailwind CSS"]);
+const confirmedSkills = [...new Set([...publicProjectSkills, ...experienceSkills, "Next.js", "React", "TypeScript", "Tailwind CSS"])]
+  .map(normalizeTechnology);
 
-export const developerTechnicalSkills: readonly TechnicalSkillGroup[] = Object.entries(normalizedSkills)
-  .map(([title, items]) => ({
-    title,
-    items: [...new Set(items)].filter((item) => confirmedSkills.has(item)),
-    verificationStatus: "verified" as const,
-  }))
+const categoryRules: readonly (readonly [string, readonly string[]])[] = [
+  ["Programming languages", ["C#", "Dart", "Kotlin", "TypeScript", "JavaScript"]],
+  ["Mobile and native development", ["Flutter", "SwiftUI", "watchOS", "Android", "WidgetKit", "Capacitor"]],
+  ["Web development", ["Next.js", "React", "Tailwind CSS", "Vite", "Node.js"]],
+  ["Backend and data", ["Supabase", "PostgreSQL", "SQLite", "Dataverse", "LINQ", "JSON", "Keychain", ".NET", "Supabase Auth", "Supabase Storage"]],
+  ["Cloud and infrastructure", ["AWS", "Terraform", "EC2", "S3", "Lambda"]],
+  ["Microsoft Power Platform", ["Microsoft Power Platform", "Power Apps", "Power Automate"]],
+  ["Game development", ["Unity"]],
+];
+
+const categorized = new Set<string>();
+const categorizedGroups = categoryRules
+  .map(([title, knownItems]) => {
+    const items = [...new Set(confirmedSkills.filter((skill) => knownItems.includes(skill)))];
+    items.forEach((item) => categorized.add(item));
+    return { title, items, verificationStatus: "verified" as const };
+  })
   .filter((group) => group.items.length > 0);
+
+const remainingSkills = [...new Set(confirmedSkills.filter((skill) => !categorized.has(skill)))];
+
+export const developerTechnicalSkills: readonly TechnicalSkillGroup[] = [
+  ...categorizedGroups,
+  ...(remainingSkills.length
+    ? [{ title: "Additional technologies", items: remainingSkills, verificationStatus: "verified" as const }]
+    : []),
+];
 
 export const educationRecords: readonly EducationRecord[] = [
   {

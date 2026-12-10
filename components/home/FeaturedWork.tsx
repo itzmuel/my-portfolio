@@ -26,14 +26,14 @@ export function FeaturedWork() {
                 id="featured-work-title"
                 className="mt-3 break-words text-3xl font-semibold tracking-[-0.055em] text-white sm:text-4xl"
               >
-                Selected work with purpose.
+                Selected work across disciplines.
               </h2>
             </div>
             <Link
               href="/developer/projects"
               className="group inline-flex min-h-11 max-w-full flex-wrap items-center gap-2 self-start break-words text-sm font-medium text-slate-300 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer sm:self-auto"
             >
-              More engineering projects
+              Explore more work
               <span
                 aria-hidden="true"
                 className="text-developer-light transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none"

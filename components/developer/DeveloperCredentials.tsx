@@ -1,6 +1,12 @@
 import { certificationRecords, educationRecords, recognitionRecords } from "@/data/developer";
 import { professionalExperience } from "@/data/experience";
 
+const certificationStatusLabels = {
+  "in-progress": "In progress",
+  earned: "Earned",
+  expired: "Expired",
+} as const;
+
 const verifiedExperience = professionalExperience.filter(
   (record) => record.verificationStatus === "verified",
 );
@@ -116,7 +122,7 @@ export function DeveloperCredentials() {
           >
             <h3 className="text-lg font-semibold text-white">{record.name}</h3>
             <p className="mt-2 text-sm text-slate-300">
-              {record.issuer} · Professional development · In progress
+              {record.issuer} · Professional development · {certificationStatusLabels[record.status]}
             </p>
           </article>
         ))}

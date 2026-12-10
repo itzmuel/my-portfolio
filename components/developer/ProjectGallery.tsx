@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { ProjectCard } from "@/components/project-card";
-import type { SoftwareProject } from "@/types/portfolio";
+import type { PublicSoftwareProject } from "@/types/portfolio";
 
 interface ProjectGalleryProps {
-  projects: readonly SoftwareProject[];
+  projects: readonly PublicSoftwareProject[];
 }
 
 export function ProjectGallery({ projects }: ProjectGalleryProps) {

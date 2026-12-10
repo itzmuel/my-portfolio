@@ -1,4 +1,4 @@
-import { marketingCampaigns } from "@/data/marketing";
+import { publicMarketingCampaigns } from "@/data/marketing";
 import { recognitionRecords } from "@/data/developer";
 import {
   homepageFeaturedProjectIds,
@@ -94,26 +94,28 @@ const featuredSoftwareProjects: FeaturedWorkItem[] = softwareProjects.flatMap(
   },
 );
 
-const featuredMarketingCampaigns: FeaturedWorkItem[] = marketingCampaigns.flatMap(
-  (campaign) =>
-    campaign.verificationStatus === "verified" &&
-    campaign.description &&
-    campaign.href
+const featuredMarketingCampaigns: FeaturedWorkItem[] = publicMarketingCampaigns.flatMap(
+  (campaign) => {
+    const destination =
+      campaign.externalCampaignUrl ?? campaign.caseStudyUrl ?? "/marketing#work";
+    return campaign.featured
       ? [
           {
             id: campaign.id,
-            kind: "campaign",
+            kind: "campaign" as const,
             title: campaign.title,
             campaign: {
               category: campaign.category,
               channels: campaign.channels,
             },
-            description: campaign.description,
+            description: campaign.summary,
             image: campaign.image,
-            href: campaign.href,
+            href: destination,
+            external: Boolean(campaign.externalCampaignUrl),
           },
         ]
-      : [],
+      : [];
+  },
 );
 
 export const homepageFeaturedWork = [

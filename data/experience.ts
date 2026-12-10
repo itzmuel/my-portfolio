@@ -34,6 +34,7 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     id: "maxx-connection-brand-strategist",
     role: "Brand Strategist / Administrative Assistant",
     organization: "Maxx Connection",
+    marketingRoleRelevance: ["brand strategy", "project coordination", "client communication"],
     startDate: "January 2023",
     endDate: "August 2024",
     summary:
