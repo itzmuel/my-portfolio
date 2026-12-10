@@ -9,6 +9,8 @@ import { DeveloperNavigation } from "@/components/developer/DeveloperNavigation"
 import { DeveloperSkills } from "@/components/developer/DeveloperSkills";
 import { DeveloperWork } from "@/components/developer/DeveloperWork";
 import { portfolioProfile } from "@/data/profile";
+import { certificationRecords, educationRecords, recognitionRecords } from "@/data/developer";
+import { professionalExperience } from "@/data/experience";
 
 export const metadata: Metadata = {
   title: `Software Developer | ${portfolioProfile.name}`,
@@ -17,9 +19,17 @@ export const metadata: Metadata = {
 };
 
 export default function DeveloperPage() {
+  const hasPublicCredentials =
+    professionalExperience.some((record) => record.verificationStatus === "verified") ||
+    educationRecords.some((record) => record.verificationStatus === "verified") ||
+    recognitionRecords.some((record) => record.verificationStatus === "verified") ||
+    certificationRecords.some(
+      (record) => record.verificationStatus === "verified" && record.publicVisibility,
+    );
+
   return (
     <>
-      <DeveloperNavigation />
+      <DeveloperNavigation hasPublicCredentials={hasPublicCredentials} />
       <main id="top">
         <DeveloperHero />
         <DeveloperEvidenceStrip />

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { ActionLink } from "@/components/action-link";
 import type { SoftwareProject } from "@/types/portfolio";
+import { recognitionRecords } from "@/data/developer";
 
 interface FixMyCityShowcaseProps {
   project: SoftwareProject;
@@ -18,6 +19,10 @@ export function FixMyCityShowcase({ project }: FixMyCityShowcaseProps) {
       ? project.lifecycleStatus
       : undefined;
   const screenshots = project.screenshots ?? [];
+  const recognition = recognitionRecords.find(
+    (record) =>
+      record.projectId === project.id && record.verificationStatus === "verified",
+  );
 
   return (
     <article className="overflow-hidden rounded-2xl border border-white/10 bg-surface-strong">
@@ -35,6 +40,11 @@ export function FixMyCityShowcase({ project }: FixMyCityShowcaseProps) {
             {lifecycleStatus ? (
               <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">
                 {lifecycleStatus.replace("-", " ")}
+              </span>
+            ) : null}
+            {recognition ? (
+              <span className="rounded-full border border-developer/30 bg-developer/10 px-3 py-1 text-xs text-developer-light">
+                {recognition.title}
               </span>
             ) : null}
           </div>

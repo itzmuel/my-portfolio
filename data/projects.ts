@@ -14,10 +14,11 @@ export const developerProjectConfiguration = {
   flagshipProjectId: "fixmycity",
   selectedProjectIds: [
     "fixmycity-admin",
-    "convoy",
-    "drivewise",
     "biometric-vault",
     "travel-companion",
+    "ow-couture",
+    "aws-infrastructure",
+    "drivewise",
   ],
 } as const;
 
@@ -34,7 +35,8 @@ const projectRecords: readonly SoftwareProject[] = [
     name: "FixMyCity",
     category: "Civic technology",
     projectType: "capstone",
-    projectTypeVerificationStatus: "needs-owner-confirmation",
+    projectTypeVerificationStatus: "verified",
+
     summary:
       "A Flutter mobile app for reporting city issues, tracking personal reports, and browsing community reports.",
     technologies: fixMyCityTechnologyGroups.flatMap((group) => group.items),
@@ -114,9 +116,9 @@ const projectRecords: readonly SoftwareProject[] = [
       },
       {
         kind: "owner",
-        status: "needs-owner-confirmation",
-        label: "Confirm capstone context, individual contribution, and lifecycle",
-        claims: ["project type", "role", "contribution", "lifecycle"],
+        status: "verified",
+        label: "Owner-confirmed academic capstone context and Best Project recognition",
+        claims: ["project type", "recognition"],
       },
       {
         kind: "deployment",
@@ -126,10 +128,9 @@ const projectRecords: readonly SoftwareProject[] = [
       },
     ],
     verificationNotes: [
-      "Confirm Samuel's role and individual contribution.",
-      "Confirm the capstone context and official wording of the recognition.",
-      "Confirm lifecycle and deployment status.",
-      "Portfolio screenshots are existing local assets; their source provenance has not been confirmed.",
+      "Individual contribution and lifecycle remain unspecified.",
+      "Production deployment is not claimed or confirmed.",
+      "Portfolio screenshots are existing local assets; source provenance should be visually confirmed.",
     ],
   },
   {
@@ -175,106 +176,144 @@ const projectRecords: readonly SoftwareProject[] = [
   {
     id: "biometric-vault",
     name: "BiometricVault",
-    category: "Software project",
+    category: "Native mobile and wearable development",
+    projectType: "academic",
+    projectTypeVerificationStatus: "verified",
+    summary:
+      "An academic watchOS application exploring secure secret storage and wearable interfaces using SwiftUI, Keychain and WidgetKit.",
+    technologies: ["SwiftUI", "watchOS", "Keychain", "WidgetKit"],
+    technologyGroups: [
+      { category: "Apple platforms", items: ["SwiftUI", "watchOS"] },
+      { category: "Data security", items: ["Keychain"] },
+      { category: "Wearable features", items: ["WidgetKit"] },
+    ],
     featured: true,
-    visibility: "unconfirmed",
-    verificationStatus: "needs-owner-confirmation",
+    visibility: "public",
+    verificationStatus: "verified",
     verificationSources: [
       {
-        kind: "repository",
-        status: "needs-owner-confirmation",
-        label: "No matching public repository found under itzmuel",
+        kind: "owner",
+        status: "verified",
+        label: "Owner-confirmed academic project, stack and description",
+        claims: ["project identity", "project type", "summary", "technologies", "visibility"],
       },
-    ],
-    verificationNotes: [
-      "Provide a public repository or owner-confirmed summary, stack, role, and visibility before publishing.",
     ],
   },
   {
     id: "travel-companion",
     name: "Travel Companion",
-    category: "Software project",
+    category: "Native Android development",
+    projectType: "academic",
+    projectTypeVerificationStatus: "verified",
+    summary:
+      "An academic Android application focused on travel destination management and local data persistence using Kotlin and SQLite.",
+    technologies: ["Kotlin", "Android", "SQLite"],
+    technologyGroups: [
+      { category: "Native Android", items: ["Kotlin", "Android"] },
+      { category: "Local data", items: ["SQLite"] },
+    ],
     featured: true,
-    visibility: "unconfirmed",
-    verificationStatus: "needs-owner-confirmation",
+    visibility: "public",
+    verificationStatus: "verified",
     verificationSources: [
       {
-        kind: "repository",
-        status: "needs-owner-confirmation",
-        label: "No matching public repository found under itzmuel",
+        kind: "owner",
+        status: "verified",
+        label: "Owner-confirmed academic project, stack and description",
+        claims: ["project identity", "project type", "summary", "technologies", "visibility"],
       },
-    ],
-    verificationNotes: [
-      "Provide a public repository or owner-confirmed summary, stack, role, and visibility before publishing.",
     ],
   },
   {
     id: "ow-couture",
     name: "OW Couture",
-    category: "Software project",
-    visibility: "unconfirmed",
-    verificationStatus: "needs-owner-confirmation",
+    category: "Web development",
+    summary:
+      "A fashion website combining responsive web development, visual design and a digital brand experience.",
+    technologies: ["Next.js", "React", "Tailwind CSS"],
+    technologyGroups: [
+      { category: "Web development", items: ["Next.js", "React", "Tailwind CSS"] },
+    ],
+    visibility: "public",
+    verificationStatus: "verified",
     verificationSources: [
       {
-        kind: "repository",
-        status: "needs-owner-confirmation",
-        label: "No matching public repository found under itzmuel",
+        kind: "owner",
+        status: "verified",
+        label: "Owner-confirmed web project, stack and description",
+        claims: ["project identity", "summary", "technologies", "visibility"],
       },
-    ],
-    verificationNotes: [
-      "A similarly named repository under another owner is not evidence for this project.",
-      "Provide the correct repository or owner-confirmed project details and visibility before publishing.",
     ],
   },
   {
     id: "aws-infrastructure",
     name: "AWS Infrastructure",
     category: "Cloud infrastructure",
-    visibility: "unconfirmed",
-    verificationStatus: "needs-owner-confirmation",
+    projectType: "academic",
+    projectTypeVerificationStatus: "verified",
+    summary:
+      "Academic infrastructure projects exploring infrastructure as code and AWS resource provisioning using Terraform.",
+    technologies: ["Terraform", "AWS", "EC2", "S3", "Lambda"],
+    technologyGroups: [
+      { category: "Infrastructure as code", items: ["Terraform"] },
+      { category: "AWS cloud", items: ["AWS", "EC2", "S3", "Lambda"] },
+    ],
+    visibility: "public",
+    verificationStatus: "verified",
     verificationSources: [
       {
-        kind: "repository",
-        status: "needs-owner-confirmation",
-        label: "No matching public repository found under itzmuel",
+        kind: "owner",
+        status: "verified",
+        label: "Owner-confirmed academic infrastructure project, stack and description",
+        claims: ["project identity", "project type", "summary", "technologies", "visibility"],
       },
-    ],
-    verificationNotes: [
-      "Provide a public repository or owner-confirmed summary, technologies, role, and visibility before publishing.",
     ],
   },
   {
     id: "weather-monitoring-system",
     name: "Weather Monitoring System",
-    category: "Software project",
-    visibility: "unconfirmed",
-    verificationStatus: "needs-owner-confirmation",
+    category: "Software systems",
+    projectType: "academic",
+    projectTypeVerificationStatus: "verified",
+    summary:
+      "A C# console application for managing weather data, querying records with LINQ and supporting asynchronous JSON persistence.",
+    technologies: ["C#", ".NET", "LINQ", "JSON"],
+    technologyGroups: [
+      { category: "Programming languages", items: ["C#"] },
+      { category: "Backend and data", items: [".NET", "LINQ", "JSON"] },
+    ],
+    visibility: "public",
+    verificationStatus: "verified",
     verificationSources: [
       {
-        kind: "repository",
-        status: "needs-owner-confirmation",
-        label: "No matching public repository found under itzmuel",
+        kind: "owner",
+        status: "verified",
+        label: "Owner-confirmed academic project, stack and description",
+        claims: ["project identity", "project type", "summary", "technologies", "visibility"],
       },
-    ],
-    verificationNotes: [
-      "Provide a public repository or owner-confirmed summary, stack, role, and visibility before publishing.",
     ],
   },
   {
     id: "unity-2d-shooter",
     name: "Unity 2D Shooter",
     category: "Game development",
-    visibility: "unconfirmed",
-    verificationStatus: "needs-owner-confirmation",
+    projectType: "academic",
+    projectTypeVerificationStatus: "verified",
+    summary:
+      "An academic 2D game development project demonstrating gameplay programming using Unity and C#.",
+    technologies: ["Unity", "C#"],
+    technologyGroups: [
+      { category: "Game development", items: ["Unity", "C#"] },
+    ],
+    visibility: "public",
+    verificationStatus: "verified",
     verificationSources: [
       {
-        kind: "repository",
-        status: "needs-owner-confirmation",
-        label: "No matching public repository found under itzmuel",
+        kind: "owner",
+        status: "verified",
+        label: "Owner-confirmed academic project, stack and description",
+        claims: ["project identity", "project type", "summary", "technologies", "visibility"],
       },
-    ],
-    verificationNotes: [
-      "Provide a public repository or owner-confirmed summary, technologies, role, and visibility before publishing.",
     ],
   },
   {
@@ -286,23 +325,23 @@ const projectRecords: readonly SoftwareProject[] = [
     technologies: ["Capacitor", "Node.js", "Vite"],
     repository: "https://github.com/itzmuel/RideWise",
     featured: true,
-    visibility: "unconfirmed",
+    visibility: "public",
     deploymentStatus: "unconfirmed",
     deploymentVerificationStatus: "needs-owner-confirmation",
-    verificationStatus: "needs-owner-confirmation",
+    verificationStatus: "verified",
     verificationSources: [
       {
         kind: "repository",
         status: "verified",
-        label: "Public RideWise repository; README title says DriveWise",
+        label: "Public RideWise repository containing the application now named DriveWise",
         href: "https://github.com/itzmuel/RideWise",
         claims: ["summary", "technologies"],
       },
       {
         kind: "owner",
-        status: "needs-owner-confirmation",
-        label: "Confirm whether DriveWise and RideWise refer to the same project",
-        claims: ["project identity", "project name", "role", "contribution"],
+        status: "verified",
+        label: "Owner-confirmed DriveWise public name and RideWise repository identity",
+        claims: ["project identity", "project name", "visibility"],
       },
       {
         kind: "deployment",
@@ -312,9 +351,9 @@ const projectRecords: readonly SoftwareProject[] = [
       },
     ],
     verificationNotes: [
-      "README refers to DriveWise while the repository name and application identifiers use RideWise.",
+      "The repository name and application identifiers use RideWise; the public project name is DriveWise.",
       "Repository documentation reports web build and Android debug build verification; iOS compilation is not verified.",
-      "Resolve project naming and Samuel's role before publishing this record.",
+      "Production deployment and live rideshare integration are not claimed or confirmed.",
     ],
   },
   {

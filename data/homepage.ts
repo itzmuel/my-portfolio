@@ -1,4 +1,5 @@
 import { marketingCampaigns } from "@/data/marketing";
+import { recognitionRecords } from "@/data/developer";
 import {
   homepageFeaturedProjectIds,
   softwareProjects,
@@ -36,13 +37,22 @@ export const careerPaths = [
   },
 ] satisfies readonly CareerPathContent[];
 
+const fixMyCityRecognition = recognitionRecords.find(
+  (record) =>
+    record.id === "fixmycity-best-project" &&
+    record.verificationStatus === "verified",
+);
+
 export const credibilityHighlights = [
-  {
-    id: "fixmycity-award",
-    text: "Award-winning capstone project — FixMyCity",
-    verificationStatus: "needs-owner-confirmation",
-    verificationNotes: ["Confirm the award and capstone details before publishing."],
-  },
+  ...(fixMyCityRecognition
+    ? [
+        {
+          id: fixMyCityRecognition.id,
+          text: `${fixMyCityRecognition.title} — ${fixMyCityRecognition.awardingBody ?? "Conestoga College capstone recognition"}`,
+          verificationStatus: "verified" as const,
+        },
+      ]
+    : []),
   {
     id: "cross-platform-development",
     text: "Cross-platform software development",

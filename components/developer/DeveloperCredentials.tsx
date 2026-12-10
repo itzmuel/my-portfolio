@@ -1,4 +1,4 @@
-import { educationRecords, recognitionRecords } from "@/data/developer";
+import { certificationRecords, educationRecords, recognitionRecords } from "@/data/developer";
 import { professionalExperience } from "@/data/experience";
 
 const verifiedExperience = professionalExperience.filter(
@@ -10,12 +10,17 @@ const verifiedEducation = educationRecords.filter(
 const verifiedRecognition = recognitionRecords.filter(
   (record) => record.verificationStatus === "verified",
 );
+const publicCertifications = certificationRecords.filter(
+  (record) =>
+    record.verificationStatus === "verified" && record.publicVisibility,
+);
 
 export function DeveloperCredentials() {
   if (
     verifiedExperience.length === 0 &&
     verifiedEducation.length === 0 &&
-    verifiedRecognition.length === 0
+    verifiedRecognition.length === 0 &&
+    publicCertifications.length === 0
   ) {
     return null;
   }
@@ -32,7 +37,7 @@ export function DeveloperCredentials() {
           id="developer-credentials-heading"
           className="text-3xl font-semibold tracking-[-0.05em] text-white sm:text-4xl"
         >
-          Experience and education
+          Experience, education and certifications
         </h2>
         {verifiedExperience.length > 0 ? (
           <div className="mt-8 grid gap-4 md:grid-cols-2">
@@ -101,7 +106,19 @@ export function DeveloperCredentials() {
         {verifiedRecognition.map((record) => (
           <p key={record.id} className="mt-4 text-sm text-slate-300">
             {record.title}
+            {record.awardingBody ? ` · ${record.awardingBody}` : ""}
           </p>
+        ))}
+        {publicCertifications.map((record) => (
+          <article
+            key={record.id}
+            className="mt-4 rounded-xl border border-white/10 bg-surface-strong p-6"
+          >
+            <h3 className="text-lg font-semibold text-white">{record.name}</h3>
+            <p className="mt-2 text-sm text-slate-300">
+              {record.issuer} · Professional development · In progress
+            </p>
+          </article>
         ))}
       </div>
     </section>

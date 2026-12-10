@@ -156,6 +156,23 @@ export interface RecognitionRecord {
   verificationNotes: readonly string[];
 }
 
+export type CertificationStatus = "in-progress" | "earned" | "expired";
+
+export interface CertificationRecord {
+  id: string;
+  name: string;
+  issuer: string;
+  status: CertificationStatus;
+  issueDate?: string;
+  expiryDate?: string;
+  credentialId?: string;
+  credentialUrl?: string;
+  publicVisibility: boolean;
+  verificationSources?: readonly VerificationSource[];
+  verificationStatus: VerificationStatus;
+  verificationNotes: readonly string[];
+}
+
 export interface RecruiterSkillFocus {
   label: string;
   items: readonly string[];

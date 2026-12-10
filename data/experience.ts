@@ -8,23 +8,26 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     startDate: "2022",
     endDate: "2023",
     summary:
-      "Owner-reported work on Microsoft Power Platform business workflow solutions.",
+      "Developed business applications and workflow solutions using Microsoft Power Platform.",
     responsibilities: [
-      "Microsoft Power Platform development",
-      "Power Apps and Power Automate",
-      "Dataverse and business workflow solutions",
+      "Power Apps application development",
+      "Power Automate workflow automation",
+      "Dataverse integration",
+      "Business workflow solutions",
     ],
     technologies: ["Microsoft Power Platform", "Power Apps", "Power Automate", "Dataverse"],
     verificationSources: [
       {
         kind: "owner",
-        status: "needs-owner-confirmation",
-        label: "Owner-provided role and responsibilities; confirm official title and scope",
+        status: "verified",
+        label: "Owner-confirmed role, period and responsibilities",
+        claims: ["role", "period", "responsibilities", "technologies"],
       },
     ],
-    verificationStatus: "needs-owner-confirmation",
+    verificationStatus: "verified",
     verificationNotes: [
-      "Confirm the official organization name and title, dates, employment type, location, and responsibilities.",
+      "Employment type and location remain unspecified.",
+      "No performance metrics or exact individual achievements were supplied.",
     ],
   },
   {
@@ -34,7 +37,7 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     startDate: "January 2023",
     endDate: "August 2024",
     summary:
-      "Owner-reported work involving project coordination, client communication, and business strategy.",
+      "Supported business strategy, project coordination and client communication, bringing a commercial perspective to problem-solving and project delivery.",
     responsibilities: [
       "Project coordination",
       "Client communication",
@@ -43,13 +46,15 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     verificationSources: [
       {
         kind: "owner",
-        status: "needs-owner-confirmation",
-        label: "Owner-provided role and responsibilities; confirm official titles and scope",
+        status: "verified",
+        label: "Owner-confirmed role, period and responsibilities",
+        claims: ["role", "period", "responsibilities"],
       },
     ],
-    verificationStatus: "needs-owner-confirmation",
+    verificationStatus: "verified",
     verificationNotes: [
-      "Confirm the official role title(s), dates, employment type, location, and responsibilities.",
+      "Employment type and location remain unspecified.",
+      "No numerical achievements or metrics were supplied.",
     ],
   },
   {

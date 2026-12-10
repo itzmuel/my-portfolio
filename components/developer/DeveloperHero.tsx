@@ -23,11 +23,13 @@ export function DeveloperHero() {
             Software Developer · Product Builder
           </p>
           <h1 className="mt-6 max-w-3xl break-words text-5xl font-semibold leading-[0.98] tracking-[-0.06em] text-white sm:text-6xl lg:text-7xl">
-            I build software around real user needs.
+            Engineering solutions with a business mindset.
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-300 sm:text-xl sm:leading-9">
-            {portfolioProfile.summary} My work spans mobile app development and web
-            interfaces, with a focus on clear, practical experiences.
+            I&apos;m Samuel Onyenwe, a software developer with a multidisciplinary background in
+            mobile development, web engineering, business automation and marketing strategy. I
+            combine technical expertise with commercial understanding to build practical,
+            user-focused digital products.
           </p>
           <div className="mt-8 flex min-w-0 flex-wrap gap-3">
             <Link

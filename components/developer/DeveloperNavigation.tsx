@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { portfolioProfile } from "@/data/profile";
-import { educationRecords, recognitionRecords } from "@/data/developer";
-import { professionalExperience } from "@/data/experience";
 
 const baseLinks = [
   { label: "Work", href: "#work" },
@@ -13,17 +11,10 @@ const baseLinks = [
   { label: "Contact", href: "#contact" },
 ] as const;
 
-const hasPublishedCredentials = [
-  ...educationRecords,
-  ...recognitionRecords,
-  ...professionalExperience,
-].some((record) => record.verificationStatus === "verified");
-const links = [
-  ...baseLinks,
-  ...(hasPublishedCredentials
-    ? [{ label: "Experience & education", href: "#credentials" }]
-    : []),
-];
+interface DeveloperNavigationProps {
+  hasPublicCredentials: boolean;
+}
+
 
 function focusAnchorTarget(href: string) {
   if (!href.startsWith("#")) {
@@ -35,7 +26,13 @@ function focusAnchorTarget(href: string) {
   }
 }
 
-export function DeveloperNavigation() {
+export function DeveloperNavigation({ hasPublicCredentials }: DeveloperNavigationProps) {
+  const links = [
+    ...baseLinks,
+    ...(hasPublicCredentials
+      ? [{ label: "Experience & education", href: "#credentials" }]
+      : []),
+  ];
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);

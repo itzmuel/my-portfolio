@@ -1,9 +1,11 @@
 import type {
+  CertificationRecord,
   DeveloperCapability,
   EducationRecord,
   RecognitionRecord,
   TechnicalSkillGroup,
 } from "@/types/portfolio";
+import { professionalExperience } from "@/data/experience";
 import { softwareProjects } from "@/data/projects";
 
 const fixMyCityEvidence = [
@@ -90,84 +92,146 @@ export const developerCapabilities: readonly DeveloperCapability[] = [
     projectIds: ["convoy"],
     verificationStatus: "verified",
   },
-];
-
-const verifiedProjectTechnologyGroups = softwareProjects
-  .filter(
-    (project) =>
-      project.verificationStatus === "verified" &&
-      project.visibility === "public",
-  )
-  .flatMap((project) =>
-    (project.technologyGroups ?? []).map((group) => ({
-      title: group.category,
-      items: group.items,
-      verificationStatus: "verified" as const,
-    })),
-  );
-
-export const developerTechnicalSkills: readonly TechnicalSkillGroup[] = [
-  ...verifiedProjectTechnologyGroups,
   {
-    title: "Web development",
-    items: ["Next.js", "React", "TypeScript", "Tailwind CSS v4", "Framer Motion"],
+    id: "native-apple-development",
+    title: "Native Apple and wearable experiences",
+    description:
+      "Build secure watchOS experiences with SwiftUI and wearable interface patterns.",
+    evidence: [{ label: "BiometricVault project", href: "/developer/projects" }],
+    projectIds: ["biometric-vault"],
+    verificationStatus: "verified",
+  },
+  {
+    id: "native-android-development",
+    title: "Native Android applications",
+    description:
+      "Develop Android experiences with local data and destination-focused workflows.",
+    evidence: [{ label: "Travel Companion project", href: "/developer/projects" }],
+    projectIds: ["travel-companion"],
+    verificationStatus: "verified",
+  },
+  {
+    id: "cloud-infrastructure",
+    title: "Cloud infrastructure and automation",
+    description:
+      "Provision and organize AWS resources through infrastructure-as-code workflows.",
+    evidence: [{ label: "AWS Infrastructure project", href: "/developer/projects" }],
+    projectIds: ["aws-infrastructure"],
+    verificationStatus: "verified",
+  },
+  {
+    id: "power-platform-solutions",
+    title: "Microsoft Power Platform solutions",
+    description:
+      "Build business applications and automated workflows with Power Apps, Power Automate and Dataverse.",
+    evidence: [{ label: "ITWIZE experience", href: "/developer#credentials" }],
+    projectIds: [],
     verificationStatus: "verified",
   },
 ];
+
+const normalizedSkills = {
+  "Programming languages": ["C#", "Dart", "Kotlin", "TypeScript"],
+  "Mobile and native development": ["Flutter", "SwiftUI", "watchOS", "Android", "WidgetKit", "Capacitor"],
+  "Web development": ["Next.js", "React", "Tailwind CSS", "Vite", "Node.js"],
+  "Backend and data": ["Supabase", "PostgreSQL", "SQLite", "Dataverse", "LINQ", "JSON", "Keychain", ".NET", "Supabase Auth", "Supabase Storage"],
+  "Cloud and infrastructure": ["AWS", "Terraform", "EC2", "S3", "Lambda"],
+  "Microsoft Power Platform": ["Microsoft Power Platform", "Power Apps", "Power Automate"],
+  "Game development": ["Unity", "C#"],
+};
+
+const publicProjectSkills = softwareProjects
+  .filter((project) => project.visibility === "public" && project.verificationStatus === "verified")
+  .flatMap((project) => [
+    ...(project.technologies ?? []),
+    ...(project.technologyGroups ?? []).flatMap((group) => [...group.items]),
+  ]);
+
+const experienceSkills = professionalExperience
+  .filter((record) => record.verificationStatus === "verified")
+  .flatMap((record) => [...(record.technologies ?? [])]);
+
+const confirmedSkills = new Set([...publicProjectSkills, ...experienceSkills, "Next.js", "React", "TypeScript", "Tailwind CSS"]);
+
+export const developerTechnicalSkills: readonly TechnicalSkillGroup[] = Object.entries(normalizedSkills)
+  .map(([title, items]) => ({
+    title,
+    items: [...new Set(items)].filter((item) => confirmedSkills.has(item)),
+    verificationStatus: "verified" as const,
+  }))
+  .filter((group) => group.items.length > 0);
 
 export const educationRecords: readonly EducationRecord[] = [
   {
     id: "conestoga-mobile-web-development",
     institution: "Conestoga College",
-    qualification: "Diploma",
-    field: "Mobile and Web Development",
+    qualification: "Diploma in Mobile and Web Development",
     completed: true,
     verificationSources: [
       {
         kind: "owner",
-        status: "needs-owner-confirmation",
-        label: "Owner-provided education record; confirm official qualification wording",
+        status: "verified",
+        label: "Owner-confirmed qualification and graduation status",
+        claims: ["institution", "qualification", "graduation status"],
       },
     ],
-    verificationStatus: "needs-owner-confirmation",
-    verificationNotes: [
-      "Confirm the official diploma name and graduation status; add dates only if supplied.",
-    ],
+    verificationStatus: "verified",
+    verificationNotes: [],
   },
   {
     id: "covenant-marketing",
     institution: "Covenant University",
-    qualification: "Bachelor of Science",
-    field: "Marketing",
+    qualification: "Bachelor of Science in Marketing",
     verificationSources: [
       {
         kind: "owner",
-        status: "needs-owner-confirmation",
-        label: "Owner-provided education record; confirm official qualification wording",
+        status: "verified",
+        label: "Owner-confirmed qualification",
+        claims: ["institution", "qualification"],
       },
     ],
-    verificationStatus: "needs-owner-confirmation",
-    verificationNotes: [
-      "Confirm the official degree title and completion status; add dates only if supplied.",
-    ],
+    verificationStatus: "verified",
+    verificationNotes: [],
   },
 ];
 
 export const recognitionRecords: readonly RecognitionRecord[] = [
   {
     id: "fixmycity-best-project",
-    title: "Best Project (Capstone) — FixMyCity",
+    title: "Best Project — FixMyCity",
     projectId: "fixmycity",
+    awardingBody: "Conestoga College",
     verificationSources: [
       {
         kind: "owner",
-        status: "needs-owner-confirmation",
-        label: "Owner-reported recognition; confirm exact award wording and awarding body",
+        status: "verified",
+        label: "Owner-confirmed Best Project capstone recognition",
+        claims: ["recognition", "project", "awarding institution"],
       },
     ],
-    verificationStatus: "needs-owner-confirmation",
+    verificationStatus: "verified",
+    verificationNotes: ["Award date and additional award wording are unspecified."],
+  },
+];
+
+export const certificationRecords: readonly CertificationRecord[] = [
+  {
+    id: "comptia-a-plus",
+    name: "CompTIA A+",
+    issuer: "CompTIA",
+    status: "in-progress",
+    publicVisibility: true,
+    verificationSources: [
+      {
+        kind: "owner",
+        status: "verified",
+        label: "Owner-confirmed certification progress",
+        claims: ["certification name", "issuer", "status"],
+      },
+    ],
+    verificationStatus: "verified",
     verificationNotes: [
-      "Confirm the exact award wording, awarding organization, date, and project attribution before publishing.",
+      "Certification is in progress; no exam results, exam dates, credential ID or credential URL are confirmed.",
     ],
   },
 ];
