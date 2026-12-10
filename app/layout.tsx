@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Space_Grotesk } from "next/font/google";
+import { portfolioProfile } from "@/data/profile";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -14,9 +15,14 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Samuel Onyenwe | Portfolio",
+  title: `${portfolioProfile.name} | Portfolio`,
   description:
     "Interactive portfolio for Samuel Onyenwe spanning software development and marketing strategy.",
+  icons: {
+    icon: "/fixmycity/image.png",
+    shortcut: "/fixmycity/image.png",
+    apple: "/fixmycity/image.png",
+  },
 };
 
 export default function RootLayout({

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { portfolioProfile } from "@/data/profile";
 
 const paths = [
   {
@@ -11,13 +12,11 @@ const paths = [
     eyebrow: "Engineering Path",
     titleTop: "Software",
     titleBottom: "Developer",
-    description:
-      "Building scalable products, AI-powered workflows, and modern applications.",
+    description: portfolioProfile.summary,
     accent: "text-[#3b82f6]",
     pill: "border-[#3b82f6]/35 bg-[#3b82f6]/12 text-[#60a5fa]",
     glow: "from-[#3b82f6]/24 via-[#3b82f6]/8 to-transparent",
-    visual:
-      "https://uxmagic.blob.core.windows.net/public/agent-images/dev-bg-1779904720983-h8wmj0lb82h.png",
+    visual: "/fixmycity/me coding.png",
     cta: "Enter workspace",
   },
   {
@@ -31,8 +30,7 @@ const paths = [
     accent: "text-[#8b5cf6]",
     pill: "border-[#8b5cf6]/35 bg-[#8b5cf6]/12 text-[#a78bfa]",
     glow: "from-[#8b5cf6]/24 via-[#8b5cf6]/8 to-transparent",
-    visual:
-      "https://uxmagic.blob.core.windows.net/public/agent-images/marketing-bg-1779904730193-u16oisg5r8i.png",
+    visual: "/fixmycity/marketing works.png",
     cta: "Explore strategy",
   },
 ] as const;
@@ -84,7 +82,7 @@ export default function Home() {
                   animate={{ scale: panelScale }}
                   transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
                   className="absolute inset-0 bg-cover bg-center"
-                  style={{ backgroundImage: `url(${path.visual})` }}
+                  style={{ backgroundImage: `url("${encodeURI(path.visual)}")` }}
                 />
 
                 <div className="absolute inset-0 bg-black/72" />

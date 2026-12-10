@@ -7,9 +7,17 @@
   --surface-strong: #0e1a31;
   --muted: #8ea0c4;
   --border: rgba(180, 198, 255, 0.16);
-  --developer: #5eead4;
-  --marketing: #f59e0b;
+  --developer: #3b82f6;
+  --developer-light: #60a5fa;
+  --marketing: #8b5cf6;
+  --marketing-light: #a78bfa;
+  --marketing-warm: #f97316;
   --accent: #7c3aed;
+  --content-width: 80rem;
+  --page-gutter: 1.5rem;
+  --section-space: 5.5rem;
+  --section-space-compact: 5rem;
+  --section-space-large: 6rem;
 }
 
 @theme inline {
@@ -20,7 +28,10 @@
   --color-muted: var(--muted);
   --color-border: var(--border);
   --color-developer: var(--developer);
+  --color-developer-light: var(--developer-light);
   --color-marketing: var(--marketing);
+  --color-marketing-light: var(--marketing-light);
+  --color-marketing-warm: var(--marketing-warm);
   --color-accent: var(--accent);
   --font-sans: var(--font-display);
   --font-display: var(--font-display);
@@ -47,14 +58,14 @@ body {
   color: var(--foreground);
   font-family: var(--font-display), sans-serif;
   background-image:
-    radial-gradient(circle at top left, rgba(94, 234, 212, 0.16), transparent 28%),
-    radial-gradient(circle at top right, rgba(245, 158, 11, 0.16), transparent 24%),
-    radial-gradient(circle at bottom center, rgba(124, 58, 237, 0.14), transparent 30%),
+    radial-gradient(circle at top left, color-mix(in srgb, var(--developer) 16%, transparent), transparent 28%),
+    radial-gradient(circle at top right, color-mix(in srgb, var(--marketing) 16%, transparent), transparent 24%),
+    radial-gradient(circle at bottom center, color-mix(in srgb, var(--accent) 14%, transparent), transparent 30%),
     linear-gradient(180deg, #091222 0%, #050a14 100%);
 }
 
 body::selection {
-  background: rgba(94, 234, 212, 0.26);
+  background: color-mix(in srgb, var(--developer) 26%, transparent);
   color: var(--foreground);
 }
 
@@ -84,4 +95,37 @@ button {
   background: rgba(10, 19, 37, 0.76);
   backdrop-filter: blur(18px);
   border: 1px solid rgba(180, 198, 255, 0.14);
+}
+
+.marketing-overlay {
+  background-image:
+    radial-gradient(circle at top, color-mix(in srgb, var(--marketing) 28%, transparent), transparent 45%),
+    linear-gradient(180deg, rgba(2, 4, 11, 0.18), rgba(2, 4, 11, 0.78));
+}
+
+.site-container {
+  width: min(100% - (var(--page-gutter) * 2), var(--content-width));
+  margin-inline: auto;
+}
+
+.section-space {
+  padding-block: var(--section-space);
+}
+
+.section-space-compact {
+  padding-block: var(--section-space-compact);
+}
+
+.section-space-large {
+  padding-block: var(--section-space-large);
+}
+
+.site-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  padding: 0.75rem 1.5rem;
+  font-weight: 600;
+  transition: color 160ms ease, background-color 160ms ease, transform 160ms ease;
 }
