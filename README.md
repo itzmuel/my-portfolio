@@ -6,7 +6,8 @@ A portfolio site presenting software development projects and marketing work. It
 
 - `app/` contains the route pages and root layout. Existing public URLs remain unchanged.
 - `components/` contains reusable navigation, footer, project card, section heading, and action link components.
-- `data/` contains typed portfolio profile, project, experience, skills, and marketing content.
+- `components/home/` contains homepage-specific navigation, pathway, hero, and content sections.
+- `data/` contains typed portfolio profile, project, experience, skills, marketing, and homepage content.
 - `types/` defines the shared TypeScript interfaces for portfolio content.
 - `public/` contains local portfolio images and other static assets.
 

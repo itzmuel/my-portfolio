@@ -12,7 +12,9 @@ export interface PortfolioProfile {
 }
 
 export interface SoftwareProject {
+  id: string;
   name: string;
+  category: string;
   summary?: string;
   technologies?: readonly string[];
   image: string;
@@ -49,8 +51,40 @@ export interface MarketingCapability {
 }
 
 export interface MarketingCampaign {
+  id: string;
   title: string;
+  category: string;
+  description?: string;
   image: string;
+  href?: string;
   verificationStatus: VerificationStatus;
   verificationNotes: readonly string[];
+}
+
+export interface CareerPathContent {
+  id: "developer" | "marketing";
+  number: "01" | "02";
+  discipline: string;
+  title: string;
+  description: string;
+  cta: string;
+  href: string;
+  image: string;
+  imageAlt: string;
+}
+
+export interface CredibilityHighlight {
+  id: string;
+  text: string;
+  verificationStatus: VerificationStatus;
+  verificationNotes?: readonly string[];
+}
+
+export interface FeaturedWorkItem {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  image: string;
+  href: string;
 }

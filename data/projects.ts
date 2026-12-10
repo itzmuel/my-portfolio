@@ -1,8 +1,10 @@
 import type { SoftwareProject } from "@/types/portfolio";
 
-export const softwareProjects = [
+export const softwareProjects: readonly SoftwareProject[] = [
   {
+    id: "fixmycity",
     name: "FixMyCity",
+    category: "Civic technology",
     summary: "A citizen issue reporting application.",
     technologies: ["Flutter", "Dart"],
     image: "/fixmycity/fix my city.png",
@@ -14,7 +16,9 @@ export const softwareProjects = [
     ],
   },
   {
+    id: "convoy",
     name: "Convoy App",
+    category: "Mobile application",
     image: "/fixmycity/convoy.jpg",
     verificationStatus: "needs-owner-confirmation",
     verificationNotes: [
@@ -22,7 +26,9 @@ export const softwareProjects = [
     ],
   },
   {
+    id: "weather-monitor",
     name: "Weather Monitor",
+    category: "Software project",
     image:
       "https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?q=80&w=1200&auto=format&fit=crop",
     verificationStatus: "needs-owner-confirmation",
@@ -31,7 +37,9 @@ export const softwareProjects = [
     ],
   },
   {
+    id: "travel-companion",
     name: "Travel Companion",
+    category: "Mobile application",
     image:
       "https://images.unsplash.com/photo-1488646953014-85cb44e25828?q=80&w=1200&auto=format&fit=crop",
     verificationStatus: "needs-owner-confirmation",
@@ -39,4 +47,4 @@ export const softwareProjects = [
       "Confirm the project description, technology stack, and whether the external visual represents this project.",
     ],
   },
-] satisfies readonly SoftwareProject[];
+];

@@ -53,6 +53,26 @@ html {
   scroll-behavior: smooth;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:where(a, button, input, textarea):focus-visible {
+  outline: 2px solid var(--developer-light);
+  outline-offset: 3px;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
@@ -101,6 +121,16 @@ button {
   background-image:
     radial-gradient(circle at top, color-mix(in srgb, var(--marketing) 28%, transparent), transparent 45%),
     linear-gradient(180deg, rgba(2, 4, 11, 0.18), rgba(2, 4, 11, 0.78));
+}
+
+.home-anchor {
+  scroll-margin-top: 5rem;
+}
+
+.home-hero-glow {
+  background:
+    radial-gradient(ellipse at 12% 20%, color-mix(in srgb, var(--developer) 13%, transparent), transparent 35%),
+    radial-gradient(ellipse at 86% 70%, color-mix(in srgb, var(--marketing) 12%, transparent), transparent 34%);
 }
 
 .site-container {

@@ -24,14 +24,16 @@ export const marketingCapabilities = [
   },
 ] satisfies readonly MarketingCapability[];
 
-export const marketingCampaigns = [
+export const marketingCampaigns: readonly MarketingCampaign[] = [
   {
+    id: "civic-engagement-campaign",
     title: "The Future of Civic Engagement",
-    image: "/fixmycity/marketing works.png",
+    category: "Brand strategy",
+    image: "/images/home/marketing.png",
     verificationStatus: "needs-owner-confirmation",
     verificationNotes: [
       "Confirm the campaign scope and ownership.",
       "Confirm any reported campaign metrics and measurement periods before publishing them.",
     ],
   },
-] satisfies readonly MarketingCampaign[];
+];
