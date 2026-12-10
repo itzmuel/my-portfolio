@@ -19,9 +19,9 @@ export const metadata: Metadata = {
   description:
     "Interactive portfolio for Samuel Onyenwe spanning software development and marketing strategy.",
   icons: {
-    icon: "/fixmycity/image.png",
-    shortcut: "/fixmycity/image.png",
-    apple: "/fixmycity/image.png",
+    icon: "/images/projects/fixmycity/logo.png",
+    shortcut: "/images/projects/fixmycity/logo.png",
+    apple: "/images/projects/fixmycity/logo.png",
   },
 };
 

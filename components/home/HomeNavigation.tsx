@@ -14,6 +14,16 @@ const navigationLinks = [
   { label: "Contact", href: "#contact" },
 ] as const;
 
+function focusAnchorTarget(href: string) {
+  if (!href.startsWith("#")) {
+    return;
+  }
+  const target = document.getElementById(href.slice(1));
+  if (target) {
+    window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
+  }
+}
+
 export function HomeNavigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
@@ -113,9 +123,9 @@ export function HomeNavigation() {
               key={item.href}
               href={item.href}
               className="rounded-sm py-3 text-sm text-slate-200 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-developer"
-              onClick={() => {
+              onClick={(event) => {
                 setIsMenuOpen(false);
-                window.requestAnimationFrame(() => menuToggleRef.current?.focus());
+                focusAnchorTarget(event.currentTarget.hash);
               }}
             >
               {item.label}

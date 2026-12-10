@@ -59,6 +59,7 @@ export function CareerPathCard({
         sizes="(min-width: 1280px) 640px, (min-width: 768px) 50vw, 100vw"
         quality={75}
         loading={eagerlyLoad ? "eager" : "lazy"}
+        fetchPriority={eagerlyLoad ? "high" : "auto"}
         className={`object-cover ${path.id === "developer" ? "object-[center_18%]" : "object-center"} transition-transform duration-500 ease-out md:group-hover:scale-[1.035] motion-reduce:transform-none motion-reduce:transition-none`}
       />
       <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${tone.scrim}`} />

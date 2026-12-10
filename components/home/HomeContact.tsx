@@ -6,6 +6,7 @@ export function HomeContact() {
   return (
     <footer
       id="contact"
+      tabIndex={-1}
       className="home-anchor section-space"
       aria-labelledby="home-contact-title"
     >

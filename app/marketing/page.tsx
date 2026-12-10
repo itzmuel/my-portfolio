@@ -22,10 +22,12 @@ export default function MarketingPage() {
         <div className="absolute bottom-0 left-0 h-[28rem] w-[28rem] rounded-full bg-marketing-warm/14 blur-[120px]" />
         <div className="absolute inset-0">
           <Image
-            src="/fixmycity/flying-fish3-1024x682.png"
+            src="/images/marketing/flying-fish-preview.png"
             alt="Marketing background"
             fill
-            priority
+            loading="eager"
+            fetchPriority="high"
+            sizes="100vw"
             className="object-cover blur-[8px] scale-110 opacity-45"
           />
           <div className="marketing-overlay absolute inset-0" />
@@ -34,7 +36,7 @@ export default function MarketingPage() {
           <span className="inline-flex rounded-full border border-marketing/30 bg-marketing/10 px-3 py-1 text-xs uppercase tracking-[0.22em] text-marketing-light">
             Strategic Marketing & Growth
           </span>
-          <h1 className="mt-8 text-5xl font-semibold leading-[0.9] tracking-[-0.06em] sm:text-7xl lg:text-[5.8rem]">
+          <h1 className="mt-8 text-4xl font-semibold leading-[0.9] tracking-[-0.06em] sm:text-7xl lg:text-[5.8rem]">
             Turning complex products into
             <span className="bg-gradient-to-r from-marketing to-marketing-warm bg-clip-text text-transparent">
               {" "}
@@ -87,19 +89,20 @@ export default function MarketingPage() {
                 src={marketingCampaigns[0].image}
                 alt="Marketing case study"
                 fill
+                sizes="(min-width: 1280px) 1280px, 100vw"
                 className="object-cover transition-transform duration-700 group-hover:scale-105"
               />
             </div>
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
-            <div className="absolute bottom-0 left-0 p-8 sm:p-12">
+            <div className="absolute bottom-0 left-0 w-full min-w-0 p-4 sm:p-8 lg:p-12">
               <p className="text-xs uppercase tracking-[0.25em] text-marketing-light">Campaign Details</p>
-              <h3 className="mt-4 max-w-3xl text-5xl font-semibold leading-[0.92] tracking-[-0.05em] sm:text-6xl">
+              <h3 className="mt-4 max-w-3xl break-words text-3xl font-semibold leading-[0.92] tracking-[-0.05em] sm:text-6xl">
                 {marketingCampaigns[0].title}
               </h3>
-              <p className="mt-4 max-w-3xl text-xl leading-8 text-white/70 sm:text-2xl sm:leading-9">
+              <p className="mt-4 max-w-3xl text-base leading-7 text-white/70 sm:text-2xl sm:leading-9">
                 Campaign scope and reported outcomes require owner confirmation.
               </p>
-              <span className="mt-7 inline-block rounded-xl border border-white/20 px-6 py-3 font-semibold text-white/80">
+              <span className="mt-7 inline-block max-w-full whitespace-normal rounded-xl border border-white/20 px-3 py-2 text-sm font-semibold text-white/80 sm:px-6 sm:py-3 sm:text-base">
                 Case study details pending
               </span>
             </div>
@@ -160,7 +163,7 @@ export default function MarketingPage() {
           <h2 className="text-6xl font-semibold tracking-[-0.05em] sm:text-7xl">Ready to scale?</h2>
           <a
             href={`mailto:${portfolioProfile.email}`}
-            className="mt-8 inline-block text-4xl font-semibold text-white/75 underline decoration-marketing underline-offset-8 sm:text-6xl"
+            className="mt-8 inline-block max-w-full break-all text-2xl font-semibold text-white/75 underline decoration-marketing underline-offset-8 sm:break-normal sm:text-4xl md:text-6xl"
           >
             {portfolioProfile.email}
           </a>

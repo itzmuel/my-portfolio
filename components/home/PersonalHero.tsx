@@ -7,11 +7,12 @@ import { portfolioProfile } from "@/data/profile";
 export function PersonalHero() {
   const reduceMotion = useReducedMotion();
   const shouldAnimate = reduceMotion === false;
-  const initial = shouldAnimate ? { opacity: 0.94, y: 8 } : false;
+  const initial = { opacity: 0.94, y: 8 };
 
   return (
     <section
       id="about"
+      tabIndex={-1}
       className="home-anchor relative isolate overflow-hidden border-b border-white/8"
       aria-labelledby="home-title"
     >

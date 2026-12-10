@@ -11,6 +11,7 @@ export function FeaturedWork() {
   return (
     <section
       id="work"
+      tabIndex={-1}
       className="home-anchor section-space border-b border-white/8"
       aria-labelledby="featured-work-title"
     >
@@ -25,7 +26,7 @@ export function FeaturedWork() {
                 id="featured-work-title"
                 className="mt-3 text-3xl font-semibold tracking-[-0.055em] text-white sm:text-4xl"
               >
-                A project with purpose.
+                Selected work with purpose.
               </h2>
             </div>
             <Link

@@ -31,9 +31,10 @@ export function SiteNavigation({ links, tone }: SiteNavigationProps) {
         <Link href="/" className="flex items-center gap-2">
           <span className={`relative block h-8 w-8 overflow-hidden rounded-lg ${toneClasses[tone].logo}`}>
             <Image
-              src="/fixmycity/image.png"
+              src="/images/projects/fixmycity/logo.png"
               alt={`${portfolioProfile.name} logo`}
               fill
+              sizes="32px"
               className="object-cover"
             />
           </span>
