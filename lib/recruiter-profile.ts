@@ -8,7 +8,12 @@ import {
 import { publicCaseStudyDestinations } from "@/data/case-studies";
 import { publicProfessionalExperienceData } from "@/data/experience";
 import { publicMarketingCampaigns } from "@/data/marketing";
-import { recruiterCapabilities, recruiterRequirements, recruiterRoleProfiles } from "@/data/recruiter";
+import {
+  discoveryDisciplines,
+  recruiterCapabilities,
+  recruiterRequirements,
+  recruiterRoleProfiles,
+} from "@/data/recruiter";
 import { publicSoftwareProjectData } from "@/data/projects";
 import { portfolioProfile } from "@/data/profile";
 import type {
@@ -19,6 +24,7 @@ import type {
 } from "@/types/recruiter";
 import type { PublicEvidenceCollections } from "@/lib/public-evidence-core";
 import {
+  resolveRecruiterProfileOrGeneralCore,
   resolveRecruiterProfileCore,
 } from "@/lib/recruiter-profile-core";
 import { resolveTypedEvidenceMany } from "@/lib/public-evidence-core";
@@ -31,13 +37,17 @@ const publicEducation: readonly RecruiterEducation[] = educationRecords
       record.institution &&
       record.qualification,
   )
-  .map((record) => ({
-    id: record.id,
-    institution: record.institution as string,
-    qualification: record.qualification as string,
-    field: record.field,
-    completed: record.completed,
-  }));
+  .flatMap((record) =>
+    record.institution && record.qualification
+      ? [{
+          id: record.id,
+          institution: record.institution,
+          qualification: record.qualification,
+          field: record.field,
+          completed: record.completed,
+        }]
+      : [],
+  );
 
 const publicRecognition: readonly RecruiterRecognition[] = recognitionRecords
   .filter(
@@ -84,6 +94,7 @@ const resolverData = {
     github: portfolioProfile.links.github,
   },
   roles: recruiterRoleProfiles,
+  discoveryDisciplines,
   capabilities: recruiterCapabilities,
   requirements: recruiterRequirements,
   collections,
@@ -107,12 +118,26 @@ export function resolveRecruiterProfile(roleId?: string | null) {
   return resolveRecruiterProfileCore(roleId, resolverData);
 }
 
+export function resolveRecruiterProfileOrGeneral(roleId?: string | null) {
+  return resolveRecruiterProfileOrGeneralCore(roleId, resolverData);
+}
+
+export function isPublicRecruiterRole(roleId: string | null | undefined) {
+  return recruiterRoleProfiles.some((role) => role.id === roleId && role.publicVisibility);
+}
+
 export function resolveRecruiterRoleOptions() {
   return recruiterRoleOptions;
 }
 
 export function resolveRecruiterDiscoveryData() {
+  const requirementsById = new Map(recruiterRequirements.map((requirement) => [requirement.id, requirement]));
+  const capabilities = recruiterCapabilities.map((capability) => ({
+    id: capability.id,
+    evidence: resolveTypedEvidenceMany(capability.evidenceReferences, collections),
+  }));
   return {
+    requirements: recruiterRequirements,
     roles: recruiterRoleProfiles
       .filter((role) => role.publicVisibility && role.id !== "general")
       .map(({ id, title, discipline, displayOrder, capabilityIds, publicVisibility }) => ({
@@ -123,11 +148,14 @@ export function resolveRecruiterDiscoveryData() {
         capabilityIds,
         publicVisibility,
       })),
-    capabilities: recruiterCapabilities.map((capability) => ({
-      id: capability.id,
-      hasSupportingEvidence:
-        resolveTypedEvidenceMany(capability.evidenceReferences, collections).length > 0,
+    capabilities,
+    disciplines: discoveryDisciplines.map((discipline) => ({
+      id: discipline.id,
+      label: discipline.label,
+      requirements: discipline.requirementIds.flatMap((id) => {
+        const requirement = requirementsById.get(id);
+        return requirement ? [requirement] : [];
+      }),
     })),
-    requirements: recruiterRequirements,
   };
 }

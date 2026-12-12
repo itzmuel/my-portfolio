@@ -1,4 +1,14 @@
 import type { RecruiterProfileDTO } from "@/types/recruiter";
+import { formatCampaignMetric } from "./campaign-metrics.ts";
+
+function formatEmploymentPeriod(startDate?: string, endDate?: string): string {
+  if (!startDate) return endDate ?? "";
+  return `${startDate} – ${endDate ?? "Present"}`;
+}
+
+function isRepeatedResponsibility(summary: string | undefined, responsibility: string): boolean {
+  return Boolean(summary?.toLocaleLowerCase().includes(responsibility.trim().toLocaleLowerCase()));
+}
 
 export interface ResumeDocument {
   identity: string;
@@ -48,7 +58,7 @@ export interface ResumeDocument {
 }
 
 export function buildResumeDocument(profile: RecruiterProfileDTO): ResumeDocument {
-  const projectSections = profile.evidence
+  const projectSections = profile.resumeEvidence
     .filter((item) => item.type === "project")
     .map((item) => ({
       title: item.title,
@@ -58,15 +68,15 @@ export function buildResumeDocument(profile: RecruiterProfileDTO): ResumeDocumen
       summary: item.summary,
       technologies: item.technologies ?? [],
     }));
-  const campaignSections = profile.evidence
+  const campaignSections = profile.resumeEvidence
     .filter((item) => item.type === "campaign")
     .map((item) => ({
       title: item.title,
       category: item.category ?? "Marketing campaign",
       summary: item.summary,
       contributions: item.contributions ?? [],
-      campaignOutcome: item.campaignOutcome
-        ? `${item.campaignOutcome.numericValue?.toLocaleString("en-CA") ?? item.campaignOutcome.qualitativeDescription ?? ""}${item.campaignOutcome.displaySuffix ?? ""} ${item.campaignOutcome.displayLabel} — campaign-level outcome reported by the portfolio owner; not attributed solely to Samuel.`
+      campaignOutcome: item.campaignOutcome && formatCampaignMetric(item.campaignOutcome)
+        ? `${formatCampaignMetric(item.campaignOutcome)} — campaign-level outcome reported by the portfolio owner; not attributed solely to Samuel.`
         : undefined,
     }));
 
@@ -81,23 +91,15 @@ export function buildResumeDocument(profile: RecruiterProfileDTO): ResumeDocumen
       { label: "GitHub", value: profile.github },
     ],
     professionalSummary: profile.professionalSummary,
-    skillGroups: profile.capabilities.reduce<
-      { title: string; items: string[] }[]
-    >((groups, capability) => {
-      let group = groups.find((item) => item.title === capability.group);
-      if (!group) {
-        group = { title: capability.group, items: [] };
-        groups.push(group);
-      }
-      group.items.push(capability.title);
-      return groups;
-    }, []).map((group) => ({ ...group, items: [...new Set(group.items)] })),
+    skillGroups: profile.skillKeywords.map((group) => ({ ...group, items: [...group.items] })),
     employmentSections: profile.experience.map((item) => ({
       role: item.role,
       organization: item.organization,
-      period: [item.startDate, item.endDate].filter(Boolean).join(" – "),
+      period: formatEmploymentPeriod(item.startDate, item.endDate),
       summary: item.summary,
-      responsibilities: item.responsibilities,
+      responsibilities: item.responsibilities.filter(
+        (responsibility) => !isRepeatedResponsibility(item.summary, responsibility),
+      ),
     })),
     projectSections,
     campaignSections,

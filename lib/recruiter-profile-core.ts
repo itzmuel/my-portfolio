@@ -1,7 +1,6 @@
 import type {
   PublicEvidenceRecord,
   PublicProfessionalExperience,
-  TypedEvidenceReference,
 } from "@/types/portfolio";
 import type {
   RecruiterCapability,
@@ -14,6 +13,7 @@ import type {
   RecruiterRoleConfiguration,
   RecruiterRoleMatch,
   RecruiterRoleOption,
+  RecruiterDiscoveryDiscipline,
 } from "@/types/recruiter";
 import {
   resolveTypedEvidence,
@@ -31,6 +31,7 @@ export interface RecruiterProfileData {
     github: string;
   };
   roles: readonly RecruiterRoleConfiguration[];
+  discoveryDisciplines: readonly RecruiterDiscoveryDiscipline[];
   capabilities: readonly RecruiterCapability[];
   requirements: readonly RecruiterRequirement[];
   collections: PublicEvidenceCollections;
@@ -99,16 +100,30 @@ export function resolveRecruiterProfileCore(
     }))
     .filter((capability) => capability.evidence.length > 0);
 
-  const evidenceReferences: TypedEvidenceReference[] = [
-    ...selectedRole.evidenceReferences,
-    ...capabilities.flatMap((capability) => capability.evidenceReferences),
-  ];
-  const evidence = resolveTypedEvidenceMany(evidenceReferences, data.collections);
+  const featuredEvidence = resolveTypedEvidenceMany(
+    selectedRole.featuredEvidenceReferences.filter((reference) => reference.type !== "experience"),
+    data.collections,
+  );
   const experience = resolveEmployment(
     selectedRole.experienceReferences,
     data.experience,
     data.collections,
   );
+  const featuredKeys = new Set(featuredEvidence.map((item) => `${item.type}:${item.id}`));
+  const employmentKeys = new Set(experience.map((item) => `experience:${item.id}`));
+  const supportingEvidence = resolveTypedEvidenceMany(
+    capabilities.flatMap((capability) => capability.evidenceReferences),
+    data.collections,
+  ).filter((item) =>
+    item.type !== "experience" &&
+    !featuredKeys.has(`${item.type}:${item.id}`) &&
+    !employmentKeys.has(`${item.type}:${item.id}`),
+  );
+  const resumeEvidence = resolveTypedEvidenceMany(
+    selectedRole.resumeEvidenceReferences.filter((reference) => reference.type !== "experience"),
+    data.collections,
+  );
+  const skillKeywords = buildSkillKeywords(capabilities, resumeEvidence, experience);
 
   return {
     role: roleOption(selectedRole),
@@ -120,12 +135,53 @@ export function resolveRecruiterProfileCore(
     github: data.identity.github,
     professionalSummary: selectedRole.professionalSummary,
     capabilities,
-    evidence,
-    experience,
+    featuredEvidence,
+    supportingEvidence,
+    resumeEvidence,
+    experience: selectedRole.id === "general" ? experience.slice(0, 3) : experience,
+    skillKeywords,
     education: byConfiguredIds(selectedRole.educationReferences, data.education),
     recognition: byConfiguredIds(selectedRole.recognitionReferences, data.recognition),
     certifications: byConfiguredIds(selectedRole.certificationReferences, data.certifications),
   };
+}
+
+export function resolveRecruiterProfileOrGeneralCore(
+  roleId: string | null | undefined,
+  data: RecruiterProfileData,
+): RecruiterProfileDTO | null {
+  return resolveRecruiterProfileCore(roleId, data) ?? resolveRecruiterProfileCore("general", data);
+}
+
+function buildSkillKeywords(
+  capabilities: RecruiterProfileDTO["capabilities"],
+  resumeEvidence: readonly PublicEvidenceRecord[],
+  experience: readonly RecruiterEmployment[],
+): RecruiterProfileDTO["skillKeywords"] {
+  const groups = new Map<string, string[]>();
+  const addKeywords = (group: string, values: readonly string[]) => {
+    const items = groups.get(group) ?? [];
+    for (const value of values) {
+      const keyword = value.trim();
+      if (keyword && !items.some((item) => item.toLocaleLowerCase() === keyword.toLocaleLowerCase())) {
+        items.push(keyword);
+      }
+    }
+    if (items.length) groups.set(group, items);
+  };
+
+  addKeywords(
+    "Technologies",
+    [
+      ...resumeEvidence.filter((item) => item.type === "project").flatMap((item) => item.technologies ?? []),
+      ...experience.flatMap((item) => item.technologies),
+    ],
+  );
+  for (const capability of capabilities) {
+    addKeywords(capability.group, [capability.title]);
+  }
+
+  return [...groups.entries()].map(([title, items]) => ({ title, items }));
 }
 
 export function matchRecruiterRequirements(
@@ -133,11 +189,11 @@ export function matchRecruiterRequirements(
     RecruiterRoleConfiguration,
     "id" | "title" | "discipline" | "displayOrder" | "capabilityIds" | "publicVisibility"
   >[],
-  capabilities: readonly { id: string; hasSupportingEvidence: boolean }[],
+  capabilities: readonly { id: string; evidence: readonly PublicEvidenceRecord[] }[],
   requirements: readonly RecruiterRequirement[],
   selectedRequirementIds: readonly string[],
 ): RecruiterRoleMatch[] {
-  const selectedRequirements = selectedRequirementIds.flatMap((id) => {
+  const selectedRequirements = [...new Set(selectedRequirementIds)].flatMap((id) => {
     const requirement = requirements.find((item) => item.id === id);
     return requirement ? [requirement] : [];
   });
@@ -148,16 +204,19 @@ export function matchRecruiterRequirements(
       const availableCapabilityIds = new Set(
         role.capabilityIds.filter((id) => {
           const capability = capabilities.find((item) => item.id === id);
-          return Boolean(capability?.hasSupportingEvidence);
+          return Boolean(capability?.evidence.length);
         }),
       );
       const requirementMatches = selectedRequirements.map((requirement) => {
-        const supporting = requirement.directCapabilityIds.some((id) =>
+        const supportingIds = requirement.directCapabilityIds.filter((id) =>
           availableCapabilityIds.has(id),
         );
-        const related = requirement.relatedCapabilityIds.some((id) =>
+        const relatedIds = requirement.relatedCapabilityIds.filter((id) =>
           availableCapabilityIds.has(id),
         );
+        const supporting = supportingIds.length > 0;
+        const related = relatedIds.length > 0;
+        const matchedCapabilityIds = supporting ? supportingIds : relatedIds;
         const status = supporting
           ? "supporting"
           : related
@@ -168,6 +227,13 @@ export function matchRecruiterRequirements(
           requirementId: requirement.id,
           label: requirement.label,
           status,
+          evidence: matchedCapabilityIds
+            .flatMap((id) => capabilities.find((capability) => capability.id === id)?.evidence ?? [])
+            .filter((item, index, items) =>
+              items.findIndex((candidate) =>
+                candidate.type === item.type && candidate.id === item.id,
+              ) === index,
+            ),
         } as const;
       });
 

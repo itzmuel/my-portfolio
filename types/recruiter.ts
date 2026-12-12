@@ -24,7 +24,8 @@ export interface RecruiterRoleConfiguration {
   shortDescription: string;
   professionalSummary: string;
   capabilityIds: readonly string[];
-  evidenceReferences: readonly TypedEvidenceReference[];
+  featuredEvidenceReferences: readonly TypedEvidenceReference[];
+  resumeEvidenceReferences: readonly TypedEvidenceReference[];
   experienceReferences: readonly string[];
   educationReferences: readonly string[];
   recognitionReferences: readonly string[];
@@ -51,6 +52,12 @@ export interface RecruiterRequirement {
   relatedCapabilityIds: readonly string[];
 }
 
+export interface RecruiterDiscoveryDiscipline {
+  id: RecruiterRoleConfiguration["discipline"];
+  label: string;
+  requirementIds: readonly string[];
+}
+
 export interface RecruiterRoleOption {
   id: RecruiterRoleId;
   title: string;
@@ -68,8 +75,11 @@ export interface RecruiterProfileDTO {
   github: string;
   professionalSummary: string;
   capabilities: readonly (RecruiterCapability & { evidence: readonly PublicEvidenceRecord[] })[];
-  evidence: readonly PublicEvidenceRecord[];
+  featuredEvidence: readonly PublicEvidenceRecord[];
+  supportingEvidence: readonly PublicEvidenceRecord[];
+  resumeEvidence: readonly PublicEvidenceRecord[];
   experience: readonly RecruiterEmployment[];
+  skillKeywords: readonly { title: string; items: readonly string[] }[];
   education: readonly RecruiterEducation[];
   recognition: readonly RecruiterRecognition[];
   certifications: readonly RecruiterCertification[];
@@ -114,6 +124,7 @@ export interface RecruiterRequirementMatch {
   requirementId: string;
   label: string;
   status: "supporting" | "related" | "not-demonstrated";
+  evidence: readonly PublicEvidenceRecord[];
 }
 
 export interface RecruiterRoleMatch {

@@ -7,9 +7,11 @@ import {
   resetDiscoverySelection,
 } from "@/lib/recruiter-profile-core";
 import type {
+  RecruiterDiscoveryDiscipline,
   RecruiterRequirement,
   RecruiterRoleOption,
 } from "@/types/recruiter";
+import type { PublicEvidenceRecord } from "@/types/portfolio";
 
 interface DiscoveryRole {
   id: RecruiterRoleOption["id"];
@@ -22,23 +24,29 @@ interface DiscoveryRole {
 
 interface DiscoveryCapability {
   id: string;
-  hasSupportingEvidence: boolean;
+  evidence: readonly PublicEvidenceRecord[];
 }
+
+type ResolvedDiscoveryDiscipline = Omit<RecruiterDiscoveryDiscipline, "requirementIds"> & {
+  requirements: readonly RecruiterRequirement[];
+};
 
 export function GuidedDiscovery({
   roles,
   capabilities,
   requirements,
+  disciplines,
 }: {
   roles: readonly DiscoveryRole[];
   capabilities: readonly DiscoveryCapability[];
   requirements: readonly RecruiterRequirement[];
+  disciplines: readonly ResolvedDiscoveryDiscipline[];
 }) {
-  const [discipline, setDiscipline] = useState<RecruiterRequirement["discipline"] | "">("");
+  const [discipline, setDiscipline] = useState<RecruiterDiscoveryDiscipline["id"] | "">("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
-  const availableDisciplines = [...new Set(requirements.map((requirement) => requirement.discipline))];
-  const availableRequirements = requirements.filter((requirement) => requirement.discipline === discipline);
+  const selectedDiscipline = disciplines.find((item) => item.id === discipline);
+  const availableRequirements = selectedDiscipline?.requirements ?? [];
   const matches = useMemo(
     () => matchRecruiterRequirements(roles, capabilities, requirements, selectedIds),
     [roles, capabilities, requirements, selectedIds],
@@ -72,7 +80,7 @@ export function GuidedDiscovery({
             What does your opening need?
           </h2>
           <p className="mt-3 text-sm leading-6 text-slate-300">
-            Choose a discipline and select the needs that matter. Suggestions reflect projects and experience presented on this site; use them to explore profiles, not as a hiring score.
+            Suggestions are based on public portfolio evidence, not predictions of hiring suitability. Choose a discipline and select the needs that matter to explore relevant profiles.
           </p>
         </div>
 
@@ -86,17 +94,17 @@ export function GuidedDiscovery({
                 id="discovery-discipline"
                 value={discipline}
                 onChange={(event) => {
-                  const nextDiscipline = availableDisciplines.find(
-                    (item) => item === event.currentTarget.value,
-                  ) ?? "";
-                  setDiscipline(nextDiscipline);
+                  const nextDiscipline = disciplines.find(
+                    (item) => item.id === event.currentTarget.value,
+                  );
+                  setDiscipline(nextDiscipline?.id ?? "");
                   setSelectedIds([]);
                   setSubmitted(false);
                 }}
                 className="min-h-12 w-full rounded-lg border border-white/15 bg-surface-strong px-4 py-3 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer"
               >
                 <option value="">Choose one</option>
-                {availableDisciplines.map((item) => <option key={item} value={item}>{item}</option>)}
+                {disciplines.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
             </div>
 
@@ -108,6 +116,7 @@ export function GuidedDiscovery({
                     <label key={requirement.id} className="flex min-h-12 min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-white/10 bg-surface-strong px-4 py-3 text-sm text-slate-200 hover:border-white/25">
                       <input
                         type="checkbox"
+                        id={`discovery-requirement-${requirement.id}`}
                         checked={selectedIds.includes(requirement.id)}
                         onChange={() => toggleRequirement(requirement.id)}
                         className="mt-0.5 h-4 w-4 shrink-0 accent-developer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer"
@@ -167,11 +176,22 @@ export function GuidedDiscovery({
                     </div>
                     <ul className="mt-3 space-y-1.5 text-xs leading-5 text-slate-300">
                       {match.requirements.map((item) => (
-                        <li key={item.requirementId} className="flex min-w-0 justify-between gap-3">
-                          <span className="min-w-0 break-words">{item.label}</span>
-                          <span className={`shrink-0 ${item.status === "supporting" ? "text-emerald-300" : item.status === "related" ? "text-amber-200" : "text-slate-500"}`}>
-                            {item.status === "supporting" ? "Supported" : item.status === "related" ? "Related" : "Not demonstrated"}
-                          </span>
+                        <li key={item.requirementId} className="min-w-0 border-t border-white/8 pt-2 first:border-0 first:pt-0">
+                          <div className="flex min-w-0 justify-between gap-3">
+                            <span className="min-w-0 break-words">{item.label}</span>
+                            <span className={`shrink-0 ${item.status === "supporting" ? "text-emerald-300" : item.status === "related" ? "text-amber-200" : "text-slate-500"}`}>
+                              {item.status === "supporting" ? "Direct evidence" : item.status === "related" ? "Related evidence" : "Not demonstrated"}
+                            </span>
+                          </div>
+                          {item.evidence.length ? (
+                            <ul className="mt-1 flex min-w-0 flex-wrap gap-x-3 gap-y-1">
+                              {item.evidence.slice(0, 3).map((evidence) => (
+                                <li key={`${evidence.type}:${evidence.id}`}>
+                                  <EvidenceLink evidence={evidence} />
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
                         </li>
                       ))}
                     </ul>
@@ -185,5 +205,17 @@ export function GuidedDiscovery({
         </div>
       </div>
     </section>
+  );
+}
+
+function EvidenceLink({ evidence }: { evidence: PublicEvidenceRecord }) {
+  const label = `View ${evidence.title} (${evidence.type})`;
+  const className = "break-words text-xs font-medium text-developer-light underline decoration-white/20 underline-offset-2 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer";
+  return /^https?:\/\//i.test(evidence.destination) ? (
+    <a href={evidence.destination} target="_blank" rel="noopener noreferrer" className={className}>
+      {label}<span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  ) : (
+    <Link href={evidence.destination} className={className}>{label}</Link>
   );
 }

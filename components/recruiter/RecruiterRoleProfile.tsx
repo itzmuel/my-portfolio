@@ -4,9 +4,6 @@ import { RecruiterEvidenceCard } from "./RecruiterEvidenceCard";
 import { RecruiterShareProfile } from "./RecruiterShareProfile";
 
 export function RecruiterRoleProfile({ profile }: { profile: RecruiterProfileDTO }) {
-  const projectEvidence = profile.evidence.filter((item) => item.type === "project");
-  const campaignEvidence = profile.evidence.filter((item) => item.type === "campaign");
-
   return (
     <section
       id="role-profile"
@@ -37,31 +34,37 @@ export function RecruiterRoleProfile({ profile }: { profile: RecruiterProfileDTO
                     <h4 className="mt-2 break-words text-lg font-semibold text-white">{capability.title}</h4>
                     <p className="mt-2 break-words text-sm leading-6 text-slate-300">{capability.description}</p>
                     {capability.evidence.length ? (
-                      <p className="mt-3 break-words text-xs leading-5 text-slate-400">
-                        Evidence: {capability.evidence.map((item) => item.title).join(" · ")}
-                      </p>
+                      <ul className="mt-3 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs leading-5">
+                        {capability.evidence.map((item) => (
+                          <li key={`${item.type}:${item.id}`}>
+                            <EvidenceLink evidence={item} />
+                          </li>
+                        ))}
+                      </ul>
                     ) : null}
                   </article>
                 ))}
               </div>
             </section>
 
-            {projectEvidence.length ? (
+            {profile.featuredEvidence.length ? (
               <section className="mt-12" aria-labelledby="recruiter-projects-heading">
-                <h3 id="recruiter-projects-heading" className="text-2xl font-semibold text-white">Supporting projects</h3>
+                <h3 id="recruiter-projects-heading" className="text-2xl font-semibold text-white">Featured work</h3>
                 <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {projectEvidence.map((item) => <RecruiterEvidenceCard key={`${item.type}:${item.id}`} evidence={item} />)}
+                  {profile.featuredEvidence.map((item) => <RecruiterEvidenceCard key={`${item.type}:${item.id}`} evidence={item} />)}
                 </div>
               </section>
             ) : null}
 
-            {campaignEvidence.length ? (
-              <section className="mt-12" aria-labelledby="recruiter-campaigns-heading">
-                <h3 id="recruiter-campaigns-heading" className="text-2xl font-semibold text-white">Supporting campaigns</h3>
+            {profile.supportingEvidence.length ? (
+              <details className="mt-10 rounded-xl border border-white/10 bg-surface-strong p-5 sm:p-6">
+                <summary className="min-h-11 cursor-pointer py-2 font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer">
+                  Additional public projects and campaigns ({profile.supportingEvidence.length})
+                </summary>
                 <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {campaignEvidence.map((item) => <RecruiterEvidenceCard key={`${item.type}:${item.id}`} evidence={item} />)}
+                  {profile.supportingEvidence.map((item) => <RecruiterEvidenceCard key={`${item.type}:${item.id}`} evidence={item} />)}
                 </div>
-              </section>
+              </details>
             ) : null}
 
             {profile.experience.length ? (
@@ -141,5 +144,17 @@ export function RecruiterRoleProfile({ profile }: { profile: RecruiterProfileDTO
         </div>
       </div>
     </section>
+  );
+}
+
+function EvidenceLink({ evidence }: { evidence: RecruiterProfileDTO["featuredEvidence"][number] }) {
+  const label = `View ${evidence.title} (${evidence.type})`;
+  const className = "break-words font-medium text-developer-light underline decoration-white/20 underline-offset-2 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer";
+  return /^https?:\/\//i.test(evidence.destination) ? (
+    <a href={evidence.destination} target="_blank" rel="noopener noreferrer" className={className}>
+      {label}<span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  ) : (
+    <Link href={evidence.destination} className={className}>{label}</Link>
   );
 }

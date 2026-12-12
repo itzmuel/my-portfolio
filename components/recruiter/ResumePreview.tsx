@@ -14,7 +14,13 @@ export function ResumePreview({ document }: { document: ResumeDocument }) {
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
           {document.contact.map((item) => (
             <li key={item.label} className="break-all">
-              {item.label === "Email" ? <a href={`mailto:${item.value}`} className="underline underline-offset-2">{item.value}</a> : item.value}
+              {item.label === "Email" ? (
+                <a href={`mailto:${item.value}`} className="underline underline-offset-2">{item.value}</a>
+              ) : /^https?:\/\//i.test(item.value) ? (
+                <a href={item.value} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                  {item.value}<span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ) : item.value}
             </li>
           ))}
         </ul>

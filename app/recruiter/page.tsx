@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { GuidedDiscovery } from "@/components/recruiter/GuidedDiscovery";
 import { RecruiterHero } from "@/components/recruiter/RecruiterHero";
 import { RecruiterNavigation } from "@/components/recruiter/RecruiterNavigation";
@@ -7,7 +7,8 @@ import { RecruiterRoleProfile } from "@/components/recruiter/RecruiterRoleProfil
 import { SiteFooter } from "@/components/site-footer";
 import {
   resolveRecruiterDiscoveryData,
-  resolveRecruiterProfile,
+  isPublicRecruiterRole,
+  resolveRecruiterProfileOrGeneral,
   resolveRecruiterRoleOptions,
 } from "@/lib/recruiter-profile";
 
@@ -24,8 +25,14 @@ interface RecruiterPageProps {
 export default async function RecruiterPage({ searchParams }: RecruiterPageProps) {
   const query = await searchParams;
   const requestedRole = Array.isArray(query.role) ? query.role[0] : query.role;
-  const profile = resolveRecruiterProfile(requestedRole);
-  if (!profile) notFound();
+  if (requestedRole && !isPublicRecruiterRole(requestedRole)) {
+    redirect("/recruiter");
+  }
+  if (requestedRole === "general") {
+    redirect("/recruiter");
+  }
+  const profile = resolveRecruiterProfileOrGeneral(requestedRole);
+  if (!profile) throw new Error("The configured general recruiter profile is unavailable.");
 
   const roleOptions = resolveRecruiterRoleOptions();
   const discovery = resolveRecruiterDiscoveryData();
@@ -40,6 +47,7 @@ export default async function RecruiterPage({ searchParams }: RecruiterPageProps
           roles={discovery.roles}
           capabilities={discovery.capabilities}
           requirements={discovery.requirements}
+          disciplines={discovery.disciplines}
         />
         <section
           id="recruiter-contact"

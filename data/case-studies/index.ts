@@ -1,21 +1,18 @@
 import "server-only";
 
-import { fixMyCityCaseStudy } from "@/data/case-studies/fixmycity";
-import { flyingFishPoolPartyCaseStudy } from "@/data/case-studies/flying-fish-pool-party";
 import { publicMarketingCampaigns } from "@/data/marketing";
 import { publicSoftwareProjects } from "@/data/projects";
 import { publicCaseStudyDestinations } from "@/data/case-studies/public-destinations";
+import { caseStudyRecords } from "@/data/case-studies/registry";
 import type { PublicCaseStudyRecord } from "@/types/case-study";
 
 export { publicCaseStudyDestinations };
-
-const caseStudies = [fixMyCityCaseStudy, flyingFishPoolPartyCaseStudy] as const;
 
 export function resolvePublicCaseStudy(
   slug: string,
   expectedDiscipline?: "Engineering" | "Marketing",
 ): PublicCaseStudyRecord | null {
-  const record = caseStudies.find((item) => item.slug === slug);
+  const record = caseStudyRecords.find((item) => item.slug === slug);
   if (
     !record ||
     record.visibility !== "public" ||

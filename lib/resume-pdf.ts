@@ -1,5 +1,8 @@
 import {
+  PDFArray,
   PDFDocument,
+  PDFName,
+  PDFString,
   PageSizes,
   StandardFonts,
   rgb,
@@ -8,8 +11,8 @@ import {
 } from "pdf-lib";
 import type { ResumeDocument } from "@/lib/resume-document-core";
 
-const pageWidth = PageSizes.A4[0];
-const pageHeight = PageSizes.A4[1];
+export type ResumePageFormat = "letter" | "a4";
+
 const margin = 52;
 const bodyColor = rgb(0.12, 0.16, 0.22);
 const mutedColor = rgb(0.34, 0.39, 0.47);
@@ -19,33 +22,88 @@ const ruleColor = rgb(0.82, 0.85, 0.89);
 function pdfSafeText(value: string): string {
   return value
     .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/\u00a0/g, " ")
     .replace(/[’‘]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/[–—]/g, "-")
+    .replace(/…/g, "...")
     .replace(/×/g, "x")
+    .replace(/·/g, " | ")
     .replace(/•/g, "-")
-    .replace(/[^\x20-\x7E]/g, "");
+    .replace(/[^\x20-\x7E]/g, "?");
 }
 
 function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
-  const words = pdfSafeText(text).split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = "";
 
-  for (const word of words) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (font.widthOfTextAtSize(candidate, size) <= maxWidth || !line) {
+  for (const word of pdfSafeText(text).split(/\s+/).filter(Boolean)) {
+    let remaining = word;
+    const candidate = line ? `${line} ${remaining}` : remaining;
+    if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
       line = candidate;
-    } else {
-      lines.push(line);
-      line = word;
+      continue;
     }
+
+    if (line) {
+      lines.push(line);
+      line = "";
+    }
+
+    while (remaining && font.widthOfTextAtSize(remaining, size) > maxWidth) {
+      let splitAt = 1;
+      while (
+        splitAt < remaining.length &&
+        font.widthOfTextAtSize(remaining.slice(0, splitAt + 1), size) <= maxWidth
+      ) {
+        splitAt += 1;
+      }
+      lines.push(remaining.slice(0, splitAt));
+      remaining = remaining.slice(splitAt);
+    }
+    line = remaining;
   }
   if (line) lines.push(line);
   return lines;
 }
 
-export async function renderResumePdf(document: ResumeDocument): Promise<Uint8Array> {
+function contactUri(label: string, value: string): string | null {
+  if (label === "Email" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+    return `mailto:${value}`;
+  }
+  return /^https?:\/\/\S+$/i.test(value) ? value : null;
+}
+
+function addLinkAnnotation(
+  pdf: PDFDocument,
+  page: PDFPage,
+  rect: readonly [number, number, number, number],
+  uri: string,
+) {
+  const rectangle = PDFArray.withContext(pdf.context);
+  for (const value of rect) rectangle.push(pdf.context.obj(value));
+  const action = pdf.context.obj({
+    Type: PDFName.of("Action"),
+    S: PDFName.of("URI"),
+    URI: PDFString.of(uri),
+  });
+  const annotation = pdf.context.obj({
+    Type: PDFName.of("Annot"),
+    Subtype: PDFName.of("Link"),
+    Rect: rectangle,
+    Border: [0, 0, 0],
+    A: action,
+  });
+  page.node.addAnnot(pdf.context.register(annotation));
+}
+
+export async function renderResumePdf(
+  document: ResumeDocument,
+  format: ResumePageFormat = "letter",
+): Promise<Uint8Array> {
+  const pageSize = format === "a4" ? PageSizes.A4 : PageSizes.Letter;
+  const [pageWidth, pageHeight] = pageSize;
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${document.targetRole} Resume | ${document.identity}`);
   pdf.setAuthor(document.identity);
@@ -53,17 +111,15 @@ export async function renderResumePdf(document: ResumeDocument): Promise<Uint8Ar
   pdf.setKeywords(["resume", "professional profile", document.targetRole]);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const pages: PDFPage[] = [];
   let page!: PDFPage;
   let y = pageHeight - margin;
   let pageNumber = 0;
 
   const addPage = () => {
-    page = pdf.addPage(PageSizes.A4);
-    pages.push(page);
+    page = pdf.addPage(pageSize);
     pageNumber += 1;
     y = pageHeight - margin;
-    page.drawText(`${document.identity} | ${document.targetRole}`, {
+    page.drawText(`${pdfSafeText(document.identity)} | ${pdfSafeText(document.targetRole)}`, {
       x: margin,
       y: pageHeight - 29,
       size: 8,
@@ -89,31 +145,40 @@ export async function renderResumePdf(document: ResumeDocument): Promise<Uint8Ar
     if (y - height < margin + 18) addPage();
   };
 
-  const drawParagraph = (
-    text: string,
-    options: { size?: number; font?: PDFFont; color?: typeof bodyColor; indent?: number } = {},
+  const drawLines = (
+    lines: readonly string[],
+    options: { size: number; font: PDFFont; color: typeof bodyColor; indent?: number },
   ) => {
-    const size = options.size ?? 9.5;
-    const font = options.font ?? regular;
-    const indent = options.indent ?? 0;
-    const lines = wrapText(text, font, size, pageWidth - margin * 2 - indent);
-    const lineHeight = size * 1.45;
-
+    const lineHeight = options.size * 1.45;
     for (const line of lines) {
       ensureSpace(lineHeight);
       page.drawText(line, {
-        x: margin + indent,
+        x: margin + (options.indent ?? 0),
         y,
-        size,
-        font,
-        color: options.color ?? bodyColor,
+        size: options.size,
+        font: options.font,
+        color: options.color,
       });
       y -= lineHeight;
     }
   };
 
+  const drawParagraph = (
+    text: string,
+    options: { size?: number; font?: PDFFont; color?: typeof bodyColor; indent?: number } = {},
+  ) => {
+    const size = options.size ?? 9.5;
+    const lines = wrapText(text, options.font ?? regular, size, pageWidth - margin * 2 - (options.indent ?? 0));
+    drawLines(lines, {
+      size,
+      font: options.font ?? regular,
+      color: options.color ?? bodyColor,
+      indent: options.indent,
+    });
+  };
+
   const drawSectionTitle = (title: string) => {
-    ensureSpace(34);
+    ensureSpace(54);
     y -= 8;
     page.drawText(pdfSafeText(title.toUpperCase()), {
       x: margin,
@@ -133,9 +198,45 @@ export async function renderResumePdf(document: ResumeDocument): Promise<Uint8Ar
   };
 
   const drawSubheading = (title: string, subtitle?: string) => {
-    ensureSpace(30);
-    drawParagraph(title, { size: 10, font: bold });
-    if (subtitle) drawParagraph(subtitle, { size: 8.5, color: mutedColor });
+    const titleLines = wrapText(title, bold, 10, pageWidth - margin * 2);
+    const subtitleLines = subtitle ? wrapText(subtitle, regular, 8.5, pageWidth - margin * 2) : [];
+    const titleHeight = titleLines.length * 10 * 1.45;
+    const subtitleHeight = subtitleLines.length * 8.5 * 1.45;
+    ensureSpace(titleHeight + subtitleHeight);
+    drawLines(titleLines, { size: 10, font: bold, color: bodyColor });
+    if (subtitleLines.length) {
+      drawLines(subtitleLines, { size: 8.5, font: regular, color: mutedColor });
+    }
+  };
+
+  const drawContact = (label: string, value: string) => {
+    const fontSize = 8.5;
+    const prefix = pdfSafeText(`${label}: `);
+    const cleanValue = pdfSafeText(value);
+    const prefixWidth = regular.widthOfTextAtSize(prefix, fontSize);
+    const valueWidth = regular.widthOfTextAtSize(cleanValue, fontSize);
+    const uri = contactUri(label, value);
+    if (!uri || prefixWidth + valueWidth > pageWidth - margin * 2) {
+      drawParagraph(`${label}: ${value}`, { size: fontSize, color: mutedColor });
+      return;
+    }
+
+    ensureSpace(fontSize * 1.45);
+    page.drawText(prefix, { x: margin, y, size: fontSize, font: regular, color: mutedColor });
+    page.drawText(cleanValue, {
+      x: margin + prefixWidth,
+      y,
+      size: fontSize,
+      font: regular,
+      color: accentColor,
+    });
+    addLinkAnnotation(
+      pdf,
+      page,
+      [margin + prefixWidth, y - 2, margin + prefixWidth + valueWidth, y + fontSize + 2],
+      uri,
+    );
+    y -= fontSize * 1.45;
   };
 
   addPage();
@@ -150,9 +251,7 @@ export async function renderResumePdf(document: ResumeDocument): Promise<Uint8Ar
   drawParagraph(document.professionalTitle, { size: 11, font: bold, color: accentColor });
   drawParagraph(`Target opportunity profile: ${document.targetRole}`, { size: 9, color: mutedColor });
   drawParagraph(document.location, { size: 9, color: mutedColor });
-  for (const contact of document.contact) {
-    drawParagraph(`${contact.label}: ${contact.value}`, { size: 8.5, color: mutedColor });
-  }
+  for (const contact of document.contact) drawContact(contact.label, contact.value);
 
   drawSectionTitle("Professional summary");
   drawParagraph(document.professionalSummary);
@@ -168,14 +267,9 @@ export async function renderResumePdf(document: ResumeDocument): Promise<Uint8Ar
   if (document.employmentSections.length) {
     drawSectionTitle("Professional experience");
     for (const job of document.employmentSections) {
-      drawSubheading(
-        `${job.role} — ${job.organization}`,
-        job.period,
-      );
+      drawSubheading(`${job.role} — ${job.organization}`, job.period);
       if (job.summary) drawParagraph(job.summary);
-      for (const responsibility of job.responsibilities) {
-        drawParagraph(`- ${responsibility}`, { indent: 8 });
-      }
+      for (const responsibility of job.responsibilities) drawParagraph(`- ${responsibility}`, { indent: 8 });
       y -= 5;
     }
   }
@@ -183,18 +277,11 @@ export async function renderResumePdf(document: ResumeDocument): Promise<Uint8Ar
   if (document.projectSections.length) {
     drawSectionTitle("Selected projects");
     for (const project of document.projectSections) {
-      const descriptors = [
-        project.category,
-        project.projectType,
-        project.lifecycleStatus,
-      ].filter(Boolean);
+      const descriptors = [project.category, project.projectType, project.lifecycleStatus].filter(Boolean);
       drawSubheading(project.title, descriptors.join(" | "));
       drawParagraph(project.summary);
       if (project.technologies.length) {
-        drawParagraph(`Technologies: ${project.technologies.join(", ")}`, {
-          size: 8.5,
-          color: mutedColor,
-        });
+        drawParagraph(`Technologies: ${project.technologies.join(", ")}`, { size: 8.5, color: mutedColor });
       }
       y -= 5;
     }
@@ -205,12 +292,8 @@ export async function renderResumePdf(document: ResumeDocument): Promise<Uint8Ar
     for (const campaign of document.campaignSections) {
       drawSubheading(campaign.title, campaign.category);
       drawParagraph(campaign.summary);
-      for (const contribution of campaign.contributions) {
-        drawParagraph(`- ${contribution}`, { indent: 8 });
-      }
-      if (campaign.campaignOutcome) {
-        drawParagraph(campaign.campaignOutcome, { size: 8.5, color: mutedColor });
-      }
+      for (const contribution of campaign.contributions) drawParagraph(`- ${contribution}`, { indent: 8 });
+      if (campaign.campaignOutcome) drawParagraph(campaign.campaignOutcome, { size: 8.5, color: mutedColor });
       y -= 5;
     }
   }

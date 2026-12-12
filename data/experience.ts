@@ -154,20 +154,30 @@ export const publicExperienceTimelineIds = [
   "fidelity-bank-production-sales-intern",
 ] as const;
 
-export const publicProfessionalExperience = professionalExperience
-  .filter(
+export function selectPublicProfessionalExperience(
+  records: readonly ProfessionalExperience[],
+  chronology: readonly string[],
+): ProfessionalExperience[] {
+  return records
+    .filter(
     (record): record is ProfessionalExperience =>
       record.verificationStatus === "verified" &&
       record.publicVisibility === true,
-  )
-  .sort((a, b) => {
-    const aIndex = publicExperienceTimelineIds.indexOf(a.id as (typeof publicExperienceTimelineIds)[number]);
-    const bIndex = publicExperienceTimelineIds.indexOf(b.id as (typeof publicExperienceTimelineIds)[number]);
-    const aRank = aIndex === -1 ? publicExperienceTimelineIds.length : aIndex;
-    const bRank = bIndex === -1 ? publicExperienceTimelineIds.length : bIndex;
-    if (aRank !== bRank) return aRank - bRank;
-    return professionalExperience.indexOf(a) - professionalExperience.indexOf(b);
-  });
+    )
+    .sort((a, b) => {
+      const aIndex = chronology.findIndex((id) => id === a.id);
+      const bIndex = chronology.findIndex((id) => id === b.id);
+      const aRank = aIndex === -1 ? chronology.length : aIndex;
+      const bRank = bIndex === -1 ? chronology.length : bIndex;
+      if (aRank !== bRank) return aRank - bRank;
+      return records.indexOf(a) - records.indexOf(b);
+    });
+}
+
+export const publicProfessionalExperience = selectPublicProfessionalExperience(
+  professionalExperience,
+  publicExperienceTimelineIds,
+);
 
 export const publicProfessionalExperienceData: readonly PublicProfessionalExperience[] =
   publicProfessionalExperience.map((record) => ({

@@ -4,8 +4,8 @@ import { RecruiterNavigation } from "@/components/recruiter/RecruiterNavigation"
 import { ResumePreview } from "@/components/recruiter/ResumePreview";
 import { RoleSelector } from "@/components/recruiter/RoleSelector";
 import { SiteFooter } from "@/components/site-footer";
-import { staticResumeVariants } from "@/data/resumes";
 import { buildResumeDocument } from "@/lib/resume-document-core";
+import { getEligibleStaticResumeVariants } from "@/lib/resume-variants";
 import {
   resolveRecruiterProfile,
   resolveRecruiterRoleOptions,
@@ -30,11 +30,7 @@ export default async function ResumeLibraryPage({ searchParams }: ResumeLibraryP
   }
   const roles = resolveRecruiterRoleOptions();
   const document = buildResumeDocument(profile);
-  const availableStaticResumes = staticResumeVariants.filter(
-    (variant) =>
-      variant.publicVisibility &&
-      variant.publicationPermission === "confirmed",
-  );
+  const availableStaticResumes = getEligibleStaticResumeVariants(profile.role.id);
 
   return (
     <>
@@ -77,7 +73,7 @@ export default async function ResumeLibraryPage({ searchParams }: ResumeLibraryP
                 <p className="mt-2 text-sm leading-6 text-slate-300">This HTML preview and the downloadable PDF are generated from one shared role profile.</p>
               </div>
               <div className="w-full min-w-0 md:max-w-sm">
-                <RoleSelector roles={roles} selectedRoleId={profile.role.id} label="Choose a résumé profile" basePath="/recruiter/resumes" />
+                <RoleSelector roles={roles} selectedRoleId={profile.role.id} label="Choose a résumé profile" basePath="/recruiter/resumes" controlId="resume-role-selector" />
               </div>
             </div>
             <div className="mb-5 flex flex-wrap gap-3">

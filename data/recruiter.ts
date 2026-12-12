@@ -1,5 +1,6 @@
 import type {
   RecruiterCapability,
+  RecruiterDiscoveryDiscipline,
   RecruiterRequirement,
   RecruiterRoleConfiguration,
 } from "@/types/recruiter";
@@ -157,7 +158,6 @@ const softwareRoleReferences = [
   { type: "project", id: "ow-couture" },
   { type: "project", id: "aws-infrastructure" },
   { type: "project", id: "weather-monitoring-system" },
-  { type: "experience", id: "itwize-application-developer" },
 ] as const;
 
 const marketingRoleReferences = [
@@ -181,16 +181,17 @@ export const recruiterRoleProfiles: readonly RecruiterRoleConfiguration[] = [
     title: "Multidisciplinary Professional Profile",
     discipline: "General",
     shortDescription: "A concise view across software development, marketing strategy and business technology.",
-    professionalSummary: "Software Developer & Marketing Strategist combining application development, business technology and marketing experience. Based in Edmonton, Alberta, Canada.",
+    professionalSummary: "Software developer and marketing strategist with experience across mobile and web projects, business technology, brand strategy and campaign work.",
     capabilityIds: recruiterCapabilities.map((capability) => capability.id),
-    evidenceReferences: [
+    featuredEvidenceReferences: [
       { type: "project", id: "fixmycity" },
       { type: "campaign", id: "flying-fish-pool-party" },
       { type: "project", id: "ow-couture" },
-      { type: "experience", id: "itwize-application-developer" },
-      { type: "experience", id: "maxx-connection-brand-strategist" },
-      { type: "experience", id: "helgg-e-mobility-brand-strategy" },
-      { type: "experience", id: "fidelity-bank-production-sales-intern" },
+    ],
+    resumeEvidenceReferences: [
+      { type: "project", id: "fixmycity" },
+      { type: "campaign", id: "flying-fish-pool-party" },
+      { type: "project", id: "ow-couture" },
     ],
     experienceReferences: [
       "itwize-application-developer",
@@ -211,9 +212,15 @@ export const recruiterRoleProfiles: readonly RecruiterRoleConfiguration[] = [
     title: "Software Engineer",
     discipline: "Engineering",
     shortDescription: "Application development across mobile, web, data and cloud-focused projects.",
-    professionalSummary: "Software Developer with project experience building mobile and web applications, integrating data services and exploring cloud infrastructure. Project evidence includes academic, capstone and portfolio work.",
+    professionalSummary: "Software developer with project experience across mobile and web applications, data integration and cloud infrastructure.",
     capabilityIds: ["mobile-app-development", "web-application-development", "backend-data-integration", "user-focused-problem-solving", "cloud-infrastructure", "weather-data-systems"],
-    evidenceReferences: softwareRoleReferences,
+    featuredEvidenceReferences: softwareRoleReferences,
+    resumeEvidenceReferences: [
+      { type: "project", id: "fixmycity" },
+      { type: "project", id: "fixmycity-admin" },
+      { type: "project", id: "aws-infrastructure" },
+      { type: "project", id: "weather-monitoring-system" },
+    ],
     experienceReferences: ["itwize-application-developer"],
     educationReferences: ["conestoga-mobile-web-development"],
     recognitionReferences: ["fixmycity-best-project"],
@@ -228,13 +235,19 @@ export const recruiterRoleProfiles: readonly RecruiterRoleConfiguration[] = [
     title: "Mobile Developer",
     discipline: "Engineering",
     shortDescription: "Mobile application work across cross-platform, Android and Apple-platform projects.",
-    professionalSummary: "Mobile Developer opportunity profile supported by cross-platform, native Android, Apple and group-navigation project work. Projects range from an academic capstone to prototypes.",
+    professionalSummary: "Mobile developer with project work across cross-platform, Android, Apple-platform and group-navigation applications.",
     capabilityIds: ["mobile-app-development", "backend-data-integration", "user-focused-problem-solving"],
-    evidenceReferences: [
+    featuredEvidenceReferences: [
       { type: "project", id: "fixmycity" },
       { type: "project", id: "biometric-vault" },
       { type: "project", id: "travel-companion" },
       { type: "project", id: "convoy" },
+      { type: "project", id: "drivewise" },
+    ],
+    resumeEvidenceReferences: [
+      { type: "project", id: "fixmycity" },
+      { type: "project", id: "biometric-vault" },
+      { type: "project", id: "travel-companion" },
       { type: "project", id: "drivewise" },
     ],
     experienceReferences: ["itwize-application-developer"],
@@ -253,9 +266,14 @@ export const recruiterRoleProfiles: readonly RecruiterRoleConfiguration[] = [
     shortDescription: "Web and application work connecting user interfaces, business logic and data.",
     professionalSummary: "Full-stack Developer opportunity profile drawing on web, mobile and data integration project work.",
     capabilityIds: ["web-application-development", "backend-data-integration", "mobile-app-development", "user-focused-problem-solving"],
-    evidenceReferences: [
+    featuredEvidenceReferences: [
       { type: "project", id: "fixmycity-admin" },
       { type: "project", id: "fixmycity" },
+      { type: "project", id: "ow-couture" },
+      { type: "project", id: "drivewise" },
+    ],
+    resumeEvidenceReferences: [
+      { type: "project", id: "fixmycity-admin" },
       { type: "project", id: "ow-couture" },
       { type: "project", id: "drivewise" },
     ],
@@ -273,9 +291,10 @@ export const recruiterRoleProfiles: readonly RecruiterRoleConfiguration[] = [
     title: "Power Platform Developer",
     discipline: "Business technology",
     shortDescription: "Business application and workflow experience using Microsoft's Power Platform.",
-    professionalSummary: "Power Platform Developer opportunity profile drawing on ITWIZE experience with Power Apps, Power Automate, Dataverse and business workflow solutions.",
+    professionalSummary: "Application developer experienced in business applications and workflow solutions using Power Apps, Power Automate and Dataverse.",
     capabilityIds: ["microsoft-power-platform", "business-process-automation"],
-    evidenceReferences: [{ type: "experience", id: "itwize-application-developer" }],
+    featuredEvidenceReferences: [],
+    resumeEvidenceReferences: [],
     experienceReferences: ["itwize-application-developer"],
     educationReferences: ["conestoga-mobile-web-development"],
     recognitionReferences: [],
@@ -290,13 +309,12 @@ export const recruiterRoleProfiles: readonly RecruiterRoleConfiguration[] = [
     title: "Digital Transformation",
     discipline: "Business technology",
     shortDescription: "Technology and business workflow experience across application and strategy contexts.",
-    professionalSummary: "Digital transformation opportunity profile connecting business application and workflow experience at ITWIZE with project and coordination evidence from software and marketing work.",
+    professionalSummary: "Experience spanning business application workflows, software projects and project coordination.",
     capabilityIds: ["business-process-automation", "microsoft-power-platform", "product-thinking", "project-coordination"],
-    evidenceReferences: [
-      { type: "experience", id: "itwize-application-developer" },
+    featuredEvidenceReferences: [
       { type: "project", id: "fixmycity" },
-      { type: "experience", id: "maxx-connection-brand-strategist" },
     ],
+    resumeEvidenceReferences: [{ type: "project", id: "fixmycity" }],
     experienceReferences: ["itwize-application-developer", "maxx-connection-brand-strategist"],
     educationReferences: educationIds,
     recognitionReferences: ["fixmycity-best-project"],
@@ -311,13 +329,17 @@ export const recruiterRoleProfiles: readonly RecruiterRoleConfiguration[] = [
     title: "Product Management",
     discipline: "Product and business",
     shortDescription: "A target profile drawing on product thinking, project coordination and cross-disciplinary delivery.",
-    professionalSummary: "Product Management opportunity profile supported by product-oriented application projects, project coordination and business strategy experience. This describes a target opportunity, not a prior job title.",
+    professionalSummary: "Product-focused experience connecting application projects, user needs, project coordination and business strategy.",
     capabilityIds: ["product-thinking", "user-focused-problem-solving", "project-coordination", "digital-brand-experiences"],
-    evidenceReferences: [
+    featuredEvidenceReferences: [
       { type: "project", id: "fixmycity" },
       { type: "project", id: "drivewise" },
       { type: "project", id: "ow-couture" },
-      { type: "experience", id: "maxx-connection-brand-strategist" },
+    ],
+    resumeEvidenceReferences: [
+      { type: "project", id: "fixmycity" },
+      { type: "project", id: "drivewise" },
+      { type: "project", id: "ow-couture" },
     ],
     experienceReferences: ["maxx-connection-brand-strategist", "itwize-application-developer"],
     educationReferences: educationIds,
@@ -333,9 +355,15 @@ export const recruiterRoleProfiles: readonly RecruiterRoleConfiguration[] = [
     title: "Brand Strategist",
     discipline: "Marketing",
     shortDescription: "Brand positioning, campaign and business strategy experience.",
-    professionalSummary: "Marketing Strategist with experience supporting brand positioning, campaign development, communications and business strategy across Maxx Connection and Helgg e-mobility.",
+    professionalSummary: "Marketing strategist with experience in brand positioning, campaign development, communications and business strategy.",
     capabilityIds: ["brand-positioning", "campaign-development", "consumer-engagement", "digital-brand-experiences"],
-    evidenceReferences: marketingRoleReferences,
+    featuredEvidenceReferences: marketingRoleReferences.filter((reference) => reference.type === "campaign"),
+    resumeEvidenceReferences: [
+      { type: "campaign", id: "flying-fish-pool-party" },
+      { type: "campaign", id: "castle-lite-nba-24" },
+      { type: "campaign", id: "helgg-e-mobility" },
+      { type: "campaign", id: "ow-couture" },
+    ],
     experienceReferences: ["maxx-connection-brand-strategist", "helgg-e-mobility-brand-strategy"],
     educationReferences: ["covenant-marketing"],
     recognitionReferences: [],
@@ -350,13 +378,16 @@ export const recruiterRoleProfiles: readonly RecruiterRoleConfiguration[] = [
     title: "Marketing Management",
     discipline: "Marketing",
     shortDescription: "Campaign coordination and business strategy supported by employment and campaign evidence.",
-    professionalSummary: "Marketing Management opportunity profile drawing on brand strategy and administrative experience, campaign coordination and campaign outcomes. This is a target profile, not a historical job title.",
+    professionalSummary: "Marketing experience across brand strategy, project coordination, campaign development and consumer engagement.",
     capabilityIds: ["project-coordination", "campaign-development", "consumer-engagement", "brand-positioning"],
-    evidenceReferences: [
-      { type: "experience", id: "maxx-connection-brand-strategist" },
-      { type: "experience", id: "helgg-e-mobility-brand-strategy" },
+    featuredEvidenceReferences: [
       { type: "campaign", id: "flying-fish-pool-party" },
       { type: "campaign", id: "castle-lite-nba-24" },
+    ],
+    resumeEvidenceReferences: [
+      { type: "campaign", id: "flying-fish-pool-party" },
+      { type: "campaign", id: "castle-lite-nba-24" },
+      { type: "campaign", id: "helgg-e-mobility" },
     ],
     experienceReferences: ["maxx-connection-brand-strategist", "helgg-e-mobility-brand-strategy"],
     educationReferences: ["covenant-marketing"],
@@ -372,14 +403,17 @@ export const recruiterRoleProfiles: readonly RecruiterRoleConfiguration[] = [
     title: "Freelance & Consulting",
     discipline: "Multidisciplinary",
     shortDescription: "A cross-disciplinary opportunity profile across software, business technology and marketing.",
-    professionalSummary: "Freelance & Consulting opportunity profile combining software project evidence, Power Platform experience, brand strategy and campaign work. No unconfirmed freelance client history is presented.",
+    professionalSummary: "Cross-disciplinary experience spanning software projects, Power Platform workflows, brand strategy and campaign work.",
     capabilityIds: ["mobile-app-development", "web-application-development", "microsoft-power-platform", "product-thinking", "brand-positioning", "campaign-development"],
-    evidenceReferences: [
+    featuredEvidenceReferences: [
       { type: "project", id: "fixmycity" },
       { type: "project", id: "ow-couture" },
-      { type: "experience", id: "itwize-application-developer" },
       { type: "campaign", id: "flying-fish-pool-party" },
-      { type: "campaign", id: "helgg-e-mobility" },
+    ],
+    resumeEvidenceReferences: [
+      { type: "project", id: "fixmycity" },
+      { type: "project", id: "ow-couture" },
+      { type: "campaign", id: "flying-fish-pool-party" },
     ],
     experienceReferences: ["itwize-application-developer", "maxx-connection-brand-strategist", "helgg-e-mobility-brand-strategy"],
     educationReferences: educationIds,
@@ -414,4 +448,4 @@ export const discoveryDisciplines = [
   { id: "Product and business", label: "Product and business", requirementIds: ["product-thinking", "user-focused-problem-solving", "project-coordination"] },
   { id: "Marketing", label: "Marketing", requirementIds: ["brand-positioning", "campaign-development", "consumer-engagement"] },
   { id: "Multidisciplinary", label: "Multidisciplinary", requirementIds: ["digital-brand-experiences", "product-thinking", "project-coordination"] },
-] as const;
+] as const satisfies readonly RecruiterDiscoveryDiscipline[];

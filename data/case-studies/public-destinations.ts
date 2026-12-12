@@ -1,5 +1,4 @@
-import { fixMyCityCaseStudy } from "./fixmycity.ts";
-import { flyingFishPoolPartyCaseStudy } from "./flying-fish-pool-party.ts";
+import { caseStudyRecords } from "./registry.ts";
 import { publicMarketingCampaigns } from "../marketing.ts";
 import { publicSoftwareProjects } from "../projects.ts";
 import type {
@@ -7,10 +6,8 @@ import type {
   PublishedCaseStudyDestination,
 } from "@/types/portfolio";
 
-const caseStudies = [fixMyCityCaseStudy, flyingFishPoolPartyCaseStudy] as const;
-
 export const publicCaseStudyDestinations: readonly PublishedCaseStudyDestination[] =
-  caseStudies.flatMap((record) => {
+  caseStudyRecords.flatMap((record) => {
     if (record.publicationStatus !== "published" || record.visibility !== "public") {
       return [];
     }
