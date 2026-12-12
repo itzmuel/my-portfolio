@@ -8,7 +8,9 @@ const certificationStatusLabels = {
 } as const;
 
 const verifiedExperience = professionalExperience.filter(
-  (record) => record.verificationStatus === "verified",
+  (record) =>
+    record.verificationStatus === "verified" &&
+    ["itwize-application-developer", "maxx-connection-brand-strategist"].includes(record.id),
 );
 const verifiedEducation = educationRecords.filter(
   (record) => record.verificationStatus === "verified",

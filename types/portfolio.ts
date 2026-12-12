@@ -339,5 +339,6 @@ export type FeaturedWorkItem =
       campaign: {
         category: string;
         channels?: readonly string[];
+        primaryMetric?: PublicCampaignOutcome;
       };
     });

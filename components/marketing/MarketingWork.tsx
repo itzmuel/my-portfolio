@@ -7,6 +7,11 @@ export function MarketingWork() {
   const selected = selectedCampaignIds
     .map((id) => publicMarketingCampaigns.find((campaign) => campaign.id === id))
     .filter((campaign): campaign is NonNullable<typeof campaign> => Boolean(campaign && campaign.id !== featured?.id));
+  const selectedIds = new Set(selected.map((campaign) => campaign.id));
+  const additionalPublicCampaigns = publicMarketingCampaigns.filter(
+    (campaign) => campaign.id !== featured?.id && !selectedIds.has(campaign.id),
+  );
+  const visibleSelected = [...selected, ...additionalPublicCampaigns];
 
   return (
     <section id="work" tabIndex={-1} className="scroll-mt-24 border-b border-white/10 px-6 py-16 sm:py-20" aria-labelledby="marketing-work-heading">
@@ -16,9 +21,9 @@ export function MarketingWork() {
           <h2 id="marketing-work-heading" className="mt-4 break-words text-4xl font-semibold leading-[1] tracking-[-0.055em] text-[#F5F3FF] sm:text-5xl">Brand work with a clear point of view.</h2>
         </div>
         <FeaturedCampaign campaign={featured} />
-        {selected.length > 0 ? (
+        {visibleSelected.length > 0 ? (
           <div className="mt-8 grid gap-5 md:grid-cols-2">
-            {selected.map((campaign) => <CampaignCard key={campaign.id} campaign={campaign} />)}
+            {visibleSelected.map((campaign) => <CampaignCard key={campaign.id} campaign={campaign} />)}
           </div>
         ) : null}
       </div>

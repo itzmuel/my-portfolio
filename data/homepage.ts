@@ -107,6 +107,7 @@ const featuredMarketingCampaigns: FeaturedWorkItem[] = publicMarketingCampaigns.
             campaign: {
               category: campaign.category,
               channels: campaign.channels,
+              primaryMetric: campaign.outcomes?.find((outcome) => outcome.featuredMetric),
             },
             description: campaign.summary,
             image: campaign.image,

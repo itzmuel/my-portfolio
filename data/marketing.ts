@@ -107,6 +107,7 @@ export const marketingCampaigns: readonly MarketingCampaign[] = [
       },
     ],
     featured: true,
+    caseStudyUrl: "/marketing/flying-fish-pool-party",
     visibility: "public",
     publicationPermission: "confirmed",
     verificationStatus: "verified",

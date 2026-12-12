@@ -114,7 +114,16 @@ export function FeaturedWork() {
                         {work.technologies.join(" · ")}
                       </p>
                     ) : null}
-                    {work.kind === "campaign" && work.campaign.channels?.length ? (
+                    {work.kind === "campaign" && work.campaign.primaryMetric ? (
+                      <p className="mt-5 break-words text-xs font-medium text-marketing-light">
+                        {typeof work.campaign.primaryMetric.numericValue === "number"
+                          ? `${work.campaign.primaryMetric.displayPrefix ?? ""}${work.campaign.primaryMetric.numericValue.toLocaleString("en-CA")}${work.campaign.primaryMetric.displaySuffix ?? ""}`
+                          : work.campaign.primaryMetric.qualitativeDescription}
+                        {work.campaign.primaryMetric.displayLabel
+                          ? ` · ${work.campaign.primaryMetric.displayLabel}`
+                          : ""}
+                      </p>
+                    ) : work.kind === "campaign" && work.campaign.channels?.length ? (
                       <p className="mt-5 break-words text-xs text-slate-400">
                         {work.campaign.channels.join(" · ")}
                       </p>
