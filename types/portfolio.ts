@@ -195,14 +195,19 @@ export interface RecruiterSkillFocus {
   verificationStatus: VerificationStatus;
 }
 
+export type EvidenceReferenceType = "project" | "campaign" | "experience";
+
+export interface TypedEvidenceReference {
+  type: EvidenceReferenceType;
+  id: string;
+}
+
 export interface CareerInterest {
   id: string;
   categoryId: string;
   title: string;
   description: string;
-  relatedProjectIds?: readonly string[];
-  relatedCampaignIds?: readonly string[];
-  relatedExperienceIds?: readonly string[];
+  evidence?: readonly TypedEvidenceReference[];
   publicVisibility: boolean;
   displayOrder: number;
 }
@@ -210,6 +215,7 @@ export interface CareerInterest {
 export interface CareerInterestCategory {
   id: string;
   title: string;
+  displayOrder: number;
   interests: readonly CareerInterest[];
 }
 
@@ -226,6 +232,13 @@ export interface CrossDisciplinaryStrength {
   href?: string;
 }
 
+export interface FeaturedProjectPresentation {
+  id: string;
+  evidence: TypedEvidenceReference;
+  discipline: "Engineering" | "Marketing" | "Multidisciplinary";
+  description: string;
+}
+
 export interface AboutProfileContent {
   eyebrow: string;
   headline: string;
@@ -240,6 +253,7 @@ export interface AboutProfileContent {
   strengths: readonly CrossDisciplinaryStrength[];
   featuredProjectIds: readonly string[];
   featuredCampaignIds: readonly string[];
+  featuredProjectPresentations?: readonly FeaturedProjectPresentation[];
 }
 
 export interface MarketingCapability {

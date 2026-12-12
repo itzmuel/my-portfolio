@@ -1,36 +1,22 @@
 import Link from "next/link";
-import { publicSoftwareProjects } from "@/data/projects";
-import { publicMarketingCampaigns } from "@/data/marketing";
 import { aboutProfile } from "@/data/about";
+import { resolvePublicEvidence } from "@/lib/public-evidence";
 
 export function AboutFeaturedWork() {
-  const work = [
-    ...aboutProfile.featuredProjectIds.flatMap((id) => {
-      const project = publicSoftwareProjects.find((item) => item.id === id);
-      if (!project) return [];
-      const discipline = id === "ow-couture" ? "Multidisciplinary" : "Engineering";
-      const description = project.summary ?? "Public software project work.";
+  const work = (aboutProfile.featuredProjectPresentations ?? [])
+    .flatMap((presentation) => {
+      const evidence = resolvePublicEvidence(presentation.evidence);
+      if (!evidence) return [];
       return [{
-        id: project.id,
-        discipline,
-        title: project.name,
-        description,
-        href: project.caseStudyUrl ?? "/developer/projects",
+        id: evidence.id,
+        discipline: presentation.discipline,
+        title: evidence.title,
+        description: presentation.description,
+        href: evidence.destination,
       }];
-    }),
-    ...aboutProfile.featuredCampaignIds.flatMap((id) => {
-      const campaign = publicMarketingCampaigns.find((item) => item.id === id);
-      if (!campaign) return [];
-      return [{
-        id: campaign.id,
-        discipline: "Marketing",
-        title: campaign.title,
-        description: campaign.summary,
+    });
 
-        href: campaign.caseStudyUrl ?? "/marketing#work",
-      }];
-    }),
-  ].filter((item): item is { id: string; discipline: string; title: string; description: string; href: string } => Boolean(item));
+  if (work.length === 0) return null;
 
   return (
     <section id="work" tabIndex={-1} className="scroll-mt-24 border-b border-white/10 px-6 py-16 sm:py-20" aria-labelledby="about-work-heading">

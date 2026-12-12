@@ -38,19 +38,25 @@ export const aboutProfile: AboutProfileContent = {
   ],
   featuredProjectIds: ["fixmycity", "ow-couture"],
   featuredCampaignIds: ["flying-fish-pool-party"],
+  featuredProjectPresentations: [
+    { id: "fixmycity", evidence: { type: "project", id: "fixmycity" }, discipline: "Engineering", description: "Demonstrates software development, product thinking and academic recognition." },
+    { id: "flying-fish-pool-party", evidence: { type: "campaign", id: "flying-fish-pool-party" }, discipline: "Marketing", description: "Demonstrates experiential marketing and campaign contribution." },
+    { id: "ow-couture", evidence: { type: "project", id: "ow-couture" }, discipline: "Multidisciplinary", description: "Demonstrates responsive web development and a digital brand experience." },
+  ],
 };
 
 export const careerInterestCategories: readonly CareerInterestCategory[] = [
   {
     id: "software-engineering",
     title: "Software Engineering",
+    displayOrder: 1,
     interests: [
       {
         id: "software-engineering",
         categoryId: "software-engineering",
         title: "Software engineering",
         description: "Building reliable, maintainable digital solutions across mobile and web platforms.",
-        relatedProjectIds: ["fixmycity", "fixmycity-admin"],
+        evidence: [{ type: "project", id: "fixmycity" }, { type: "project", id: "fixmycity-admin" }],
         publicVisibility: true,
         displayOrder: 1,
       },
@@ -59,7 +65,7 @@ export const careerInterestCategories: readonly CareerInterestCategory[] = [
         categoryId: "software-engineering",
         title: "Mobile development",
         description: "Developing cross-platform and native mobile experiences around practical user needs.",
-        relatedProjectIds: ["fixmycity", "biometric-vault", "travel-companion", "convoy"],
+        evidence: [{ type: "project", id: "fixmycity" }, { type: "project", id: "biometric-vault" }, { type: "project", id: "travel-companion" }, { type: "project", id: "convoy" }],
         publicVisibility: true,
         displayOrder: 2,
       },
@@ -68,7 +74,7 @@ export const careerInterestCategories: readonly CareerInterestCategory[] = [
         categoryId: "software-engineering",
         title: "Full-stack development",
         description: "Connecting interfaces, application logic and data services into cohesive products.",
-        relatedProjectIds: ["fixmycity", "fixmycity-admin", "ow-couture"],
+        evidence: [{ type: "project", id: "fixmycity" }, { type: "project", id: "fixmycity-admin" }, { type: "project", id: "ow-couture" }],
         publicVisibility: true,
         displayOrder: 3,
       },
@@ -77,13 +83,14 @@ export const careerInterestCategories: readonly CareerInterestCategory[] = [
   {
     id: "business-technology",
     title: "Business Technology",
+    displayOrder: 2,
     interests: [
       {
         id: "power-platform-automation",
         categoryId: "business-technology",
         title: "Power Platform and automation",
         description: "Building business applications and workflow solutions with Microsoft Power Platform.",
-        relatedExperienceIds: ["itwize-application-developer"],
+        evidence: [{ type: "experience", id: "itwize-application-developer" }],
         publicVisibility: true,
         displayOrder: 1,
       },
@@ -92,7 +99,7 @@ export const careerInterestCategories: readonly CareerInterestCategory[] = [
         categoryId: "business-technology",
         title: "Digital transformation",
         description: "Connecting business needs with practical digital workflows and technology solutions.",
-        relatedExperienceIds: ["itwize-application-developer", "maxx-connection-brand-strategist"],
+        evidence: [{ type: "experience", id: "itwize-application-developer" }, { type: "experience", id: "maxx-connection-brand-strategist" }],
         publicVisibility: true,
         displayOrder: 2,
       },
@@ -101,13 +108,14 @@ export const careerInterestCategories: readonly CareerInterestCategory[] = [
   {
     id: "strategy-product",
     title: "Strategy and Product",
+    displayOrder: 3,
     interests: [
       {
         id: "product-management",
         categoryId: "strategy-product",
         title: "Product management",
         description: "Aligning user needs, business objectives and practical digital solutions.",
-        relatedProjectIds: ["fixmycity", "ow-couture"],
+        evidence: [{ type: "project", id: "fixmycity" }, { type: "project", id: "ow-couture" }],
         publicVisibility: true,
         displayOrder: 1,
       },
@@ -116,8 +124,7 @@ export const careerInterestCategories: readonly CareerInterestCategory[] = [
         categoryId: "strategy-product",
         title: "Brand strategy",
         description: "Clarifying brand positioning, messaging and campaign direction.",
-        relatedCampaignIds: ["helgg-e-mobility", "flying-fish-pool-party"],
-        relatedExperienceIds: ["maxx-connection-brand-strategist"],
+        evidence: [{ type: "campaign", id: "helgg-e-mobility" }, { type: "campaign", id: "flying-fish-pool-party" }, { type: "experience", id: "maxx-connection-brand-strategist" }],
         publicVisibility: true,
         displayOrder: 2,
       },
@@ -126,8 +133,7 @@ export const careerInterestCategories: readonly CareerInterestCategory[] = [
         categoryId: "strategy-product",
         title: "Marketing management",
         description: "Coordinating campaigns, communications and business objectives.",
-        relatedCampaignIds: ["flying-fish-pool-party", "castle-lite-nba-24", "helgg-e-mobility"],
-        relatedExperienceIds: ["maxx-connection-brand-strategist"],
+        evidence: [{ type: "campaign", id: "flying-fish-pool-party" }, { type: "campaign", id: "castle-lite-nba-24" }, { type: "campaign", id: "helgg-e-mobility" }, { type: "experience", id: "maxx-connection-brand-strategist" }],
         publicVisibility: true,
         displayOrder: 3,
       },
@@ -136,6 +142,7 @@ export const careerInterestCategories: readonly CareerInterestCategory[] = [
   {
     id: "independent-collaboration",
     title: "Independent Collaboration",
+    displayOrder: 4,
     interests: [
       {
         id: "freelance-consulting",

@@ -4,6 +4,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PersonalMonogram } from "@/components/brand/PersonalMonogram";
 
+function focusAnchorTarget(href: string) {
+  if (!href.startsWith("#")) return;
+  const target = document.querySelector(href);
+  if (target instanceof HTMLElement) {
+    window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
+  }
+}
+
 const links = [
   { label: "Home", href: "/" },
   { label: "About", href: "/about" },
@@ -53,7 +61,7 @@ export function AboutNavigation() {
               key={link.href}
               href={link.href}
               aria-current={link.href === "/about" ? "page" : undefined}
-              className="rounded-sm transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer"
+              className={`rounded-sm transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer ${link.href === "/about" ? "border-b border-developer-light pb-1 text-white" : ""}`}
             >
               {link.label}
             </Link>
@@ -78,8 +86,13 @@ export function AboutNavigation() {
               key={link.href}
               href={link.href}
               aria-current={link.href === "/about" ? "page" : undefined}
-              onClick={() => setOpen(false)}
-              className="py-3 text-sm text-slate-200 hover:text-white"
+              onClick={(event) => {
+                setOpen(false);
+                if (link.href.startsWith("#")) {
+                  focusAnchorTarget(event.currentTarget.hash);
+                }
+              }}
+              className={`py-3 text-sm text-slate-200 hover:text-white ${link.href === "/about" ? "border-l-2 border-developer-light pl-3 text-white" : ""}`}
             >
               {link.label}
             </Link>

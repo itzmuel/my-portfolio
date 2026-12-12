@@ -151,12 +151,17 @@ export const publicExperienceTimelineIds = [
   "fidelity-bank-production-sales-intern",
 ] as const;
 
-export const publicProfessionalExperience = publicExperienceTimelineIds
-  .map((id) => professionalExperience.find((record) => record.id === id))
-  .filter((record): record is ProfessionalExperience =>
-    Boolean(
-      record &&
+export const publicProfessionalExperience = professionalExperience
+  .filter(
+    (record): record is ProfessionalExperience =>
       record.verificationStatus === "verified" &&
       record.publicVisibility === true,
-    ),
-  );
+  )
+  .sort((a, b) => {
+    const aIndex = publicExperienceTimelineIds.indexOf(a.id as (typeof publicExperienceTimelineIds)[number]);
+    const bIndex = publicExperienceTimelineIds.indexOf(b.id as (typeof publicExperienceTimelineIds)[number]);
+    const aRank = aIndex === -1 ? publicExperienceTimelineIds.length : aIndex;
+    const bRank = bIndex === -1 ? publicExperienceTimelineIds.length : bIndex;
+    if (aRank !== bRank) return aRank - bRank;
+    return professionalExperience.indexOf(a) - professionalExperience.indexOf(b);
+  });

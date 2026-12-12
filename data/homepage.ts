@@ -97,7 +97,7 @@ const featuredSoftwareProjects: FeaturedWorkItem[] = softwareProjects.flatMap(
 const featuredMarketingCampaigns: FeaturedWorkItem[] = publicMarketingCampaigns.flatMap(
   (campaign) => {
     const destination =
-      campaign.externalCampaignUrl ?? campaign.caseStudyUrl ?? "/marketing#work";
+      campaign.externalCampaignUrl ?? campaign.caseStudyUrl ?? `/marketing#campaign-${campaign.id}`;
     return campaign.featured
       ? [
           {
@@ -112,7 +112,7 @@ const featuredMarketingCampaigns: FeaturedWorkItem[] = publicMarketingCampaigns.
             description: campaign.summary,
             image: campaign.image,
             href: destination,
-            external: Boolean(campaign.externalCampaignUrl),
+            external: Boolean(destination && !destination.startsWith("/")),
           },
         ]
       : [];
