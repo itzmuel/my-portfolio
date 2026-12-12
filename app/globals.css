@@ -12,6 +12,10 @@
   --marketing: #8b5cf6;
   --marketing-light: #a78bfa;
   --marketing-warm: #f97316;
+  --marketing-bg: #110d20;
+  --marketing-surface: #211831;
+  --marketing-foreground: #f5f3ff;
+  --marketing-muted: #c8bce5;
   --accent: #7c3aed;
   --content-width: 80rem;
   --page-gutter: 1.5rem;
@@ -32,6 +36,10 @@
   --color-marketing: var(--marketing);
   --color-marketing-light: var(--marketing-light);
   --color-marketing-warm: var(--marketing-warm);
+  --color-marketing-bg: var(--marketing-bg);
+  --color-marketing-surface: var(--marketing-surface);
+  --color-marketing-foreground: var(--marketing-foreground);
+  --color-marketing-muted: var(--marketing-muted);
   --color-accent: var(--accent);
   --font-sans: var(--font-display);
   --font-display: var(--font-display);

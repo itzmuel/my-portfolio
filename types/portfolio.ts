@@ -101,6 +101,8 @@ export interface ProfessionalExperience {
   role: string;
   organization: string;
   marketingRoleRelevance?: readonly string[];
+  associatedCampaignIds?: readonly string[];
+  publicVisibility?: boolean;
   startDate?: string;
   endDate?: string;
   employmentType?: string;
@@ -193,6 +195,37 @@ export interface MarketingCapability {
 export type CampaignPublicationPermission = "confirmed" | "unconfirmed" | "not-permitted";
 export type CampaignVisibility = "public" | "unconfirmed" | "confidential";
 
+export interface CampaignOutcome {
+  id: string;
+  displayLabel: string;
+  numericValue?: number;
+  displayPrefix?: string;
+  displaySuffix?: string;
+  unit?: string;
+  metricDefinition?: string;
+  measurementScope?: string;
+  measurementPeriod?: string;
+  qualitativeDescription?: string;
+  verificationSource: VerificationStatus;
+  verificationStatus: VerificationStatus;
+  publicVisibility: boolean;
+  featuredMetric?: boolean;
+}
+
+export interface PublicCampaignOutcome {
+  id: string;
+  displayLabel: string;
+  numericValue?: number;
+  displayPrefix?: string;
+  displaySuffix?: string;
+  unit?: string;
+  metricDefinition?: string;
+  measurementScope?: string;
+  measurementPeriod?: string;
+  qualitativeDescription?: string;
+  featuredMetric?: boolean;
+}
+
 export interface MarketingCampaign {
   id: string;
   title: string;
@@ -209,7 +242,8 @@ export interface MarketingCampaign {
   strategy?: string;
   deliverables?: readonly string[];
   channels?: readonly string[];
-  outcomes?: readonly string[];
+  outcomes?: readonly CampaignOutcome[];
+  outcomeDescriptions?: readonly string[];
   media?: readonly string[];
   image?: string;
   imageAlt?: string;
@@ -241,7 +275,8 @@ export interface PublicMarketingCampaign {
   strategy?: string;
   deliverables?: readonly string[];
   channels?: readonly string[];
-  outcomes?: readonly string[];
+  outcomes?: readonly PublicCampaignOutcome[];
+  outcomeDescriptions?: readonly string[];
   image?: string;
   imageAlt?: string;
   featured?: boolean;

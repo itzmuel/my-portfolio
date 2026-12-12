@@ -35,6 +35,8 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     role: "Brand Strategist / Administrative Assistant",
     organization: "Maxx Connection",
     marketingRoleRelevance: ["brand strategy", "project coordination", "client communication"],
+    associatedCampaignIds: ["flying-fish-pool-party", "castle-lite-nba-24"],
+    publicVisibility: true,
     startDate: "January 2023",
     endDate: "August 2024",
     summary:
@@ -57,6 +59,54 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
       "Employment type and location remain unspecified.",
       "No numerical achievements or metrics were supplied.",
     ],
+  },
+  {
+    id: "helgg-e-mobility-brand-strategy",
+    role: "Brand strategy and operations",
+    organization: "Helgg e-mobility",
+    startDate: "2018",
+    endDate: "2021",
+    summary:
+      "Contributed to the development of an electric mobility brand through positioning, messaging, brand voice and business operations.",
+    responsibilities: [
+      "Brand positioning",
+      "Brand voice development",
+      "Marketing messaging",
+      "Electric mobility business operations",
+    ],
+    marketingRoleRelevance: ["brand strategy", "market development", "business operations"],
+    associatedCampaignIds: ["helgg-e-mobility"],
+    publicVisibility: true,
+    verificationSources: [
+      {
+        kind: "owner",
+        status: "verified",
+        label: "Owner-confirmed role, period and responsibilities",
+        claims: ["role", "period", "responsibilities"],
+      },
+    ],
+    verificationStatus: "verified",
+    verificationNotes: ["Campaign sign-up figures are retained with the associated campaign record."],
+  },
+  {
+    id: "fidelity-bank-production-sales-intern",
+    role: "Production Sales Intern",
+    organization: "Fidelity Bank PLC",
+    startDate: "June 2016",
+    endDate: "July 2017",
+    employmentType: "Internship",
+    marketingRoleRelevance: ["business operations", "client-facing experience"],
+    publicVisibility: true,
+    verificationSources: [
+      {
+        kind: "owner",
+        status: "verified",
+        label: "Owner-confirmed title, organization and employment period",
+        claims: ["role", "organization", "period", "employment type"],
+      },
+    ],
+    verificationStatus: "verified",
+    verificationNotes: ["Detailed responsibilities and achievements were not authorized for publication."],
   },
   {
     id: "supremelink-technician",

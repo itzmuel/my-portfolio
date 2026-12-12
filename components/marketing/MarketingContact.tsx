@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { SiteFooter } from "@/components/site-footer";
 import { portfolioProfile } from "@/data/profile";
 
 export function MarketingContact() {
   return (
-    <footer id="contact" tabIndex={-1} className="scroll-mt-24 px-6 py-16 sm:py-20" aria-labelledby="marketing-contact-heading">
+    <section id="contact" tabIndex={-1} className="scroll-mt-24 px-6 py-16 sm:py-20" aria-labelledby="marketing-contact-heading">
       <div className="site-container">
         <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
           <div className="min-w-0">
@@ -19,8 +18,7 @@ export function MarketingContact() {
           <a href={`mailto:${portfolioProfile.email}`} className="min-h-11 max-w-full break-all rounded-sm py-3 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-light">{portfolioProfile.email}</a>
           <Link href="/developer" className="min-h-11 rounded-sm py-3 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-light">Developer portfolio</Link>
         </div>
-        <SiteFooter label="Marketing Portfolio" tone="marketing" links={[{ label: "Home", href: "/" }, { label: "Developer", href: "/developer" }]} />
       </div>
-    </footer>
+    </section>
   );
 }

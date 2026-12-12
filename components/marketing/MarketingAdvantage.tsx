@@ -7,7 +7,7 @@ export function MarketingAdvantage() {
         <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
           <div className="min-w-0">
             <p className="break-words font-mono text-[10px] uppercase tracking-[0.22em] text-[#A78BFA]">Multidisciplinary advantage</p>
-            <h2 id="marketing-advantage-heading" className="mt-4 break-words text-4xl font-semibold leading-[1] tracking-[-0.055em] text-[#F5F3FF] sm:text-5xl">A strategist who can also build.</h2>
+            <h2 id="marketing-advantage-heading" className="mt-4 break-words text-4xl font-semibold leading-[1] tracking-[-0.055em] text-[#F5F3FF] sm:text-5xl">Business thinking. Creative execution. Technical capability.</h2>
           </div>
           <p className="max-w-2xl min-w-0 break-words text-base leading-8 text-[#C8BCE5] sm:text-lg">Understanding a business problem is only part of the solution. My background in software development allows me to translate strategic ideas into practical digital experiences.</p>
         </div>

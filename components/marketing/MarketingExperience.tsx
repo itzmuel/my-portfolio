@@ -1,10 +1,22 @@
 import { educationRecords } from "@/data/developer";
 import { professionalExperience } from "@/data/experience";
 
+const campaignNames: Record<string, string> = {
+  "flying-fish-pool-party": "Flying Fish Pool Party",
+  "castle-lite-nba-24": "Castle Lite × NBA '24",
+  "helgg-e-mobility": "Helgg e-mobility",
+};
+
 export function MarketingExperience() {
   const experience = professionalExperience.filter(
-    (record) => record.verificationStatus === "verified" && record.marketingRoleRelevance?.length,
-  );
+    (record) =>
+      record.verificationStatus === "verified" &&
+      record.publicVisibility === true &&
+      record.marketingRoleRelevance?.length,
+  ).sort((a, b) => {
+    const order = ["maxx-connection-brand-strategist", "helgg-e-mobility-brand-strategy", "fidelity-bank-production-sales-intern"];
+    return order.indexOf(a.id) - order.indexOf(b.id);
+  });
   const education = educationRecords.find(
     (record) => record.id === "covenant-marketing" && record.verificationStatus === "verified",
   );
@@ -14,7 +26,7 @@ export function MarketingExperience() {
       <div className="site-container">
         <div className="max-w-2xl">
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#A78BFA]">Experience</p>
-          <h2 id="marketing-experience-heading" className="mt-4 break-words text-4xl font-semibold leading-[1] tracking-[-0.055em] text-[#F5F3FF] sm:text-5xl">Commercial context, backed by education.</h2>
+          <h2 id="marketing-experience-heading" className="mt-4 break-words text-4xl font-semibold leading-[1] tracking-[-0.055em] text-[#F5F3FF] sm:text-5xl">Experience that connects strategy with execution.</h2>
         </div>
         <div className="mt-10 grid gap-5 lg:grid-cols-[1fr_0.55fr]">
           <div className="grid gap-4">
@@ -27,6 +39,11 @@ export function MarketingExperience() {
                   <ul className="mt-5 flex flex-wrap gap-2 text-sm text-[#C8BCE5]">
                     {record.responsibilities.map((responsibility) => <li key={responsibility} className="max-w-full break-words rounded-lg border border-white/10 px-3 py-2">{responsibility}</li>)}
                   </ul>
+                ) : null}
+                {record.associatedCampaignIds?.length ? (
+                  <p className="mt-5 text-xs uppercase tracking-[0.12em] text-[#A78BFA]">
+                    Campaigns: {record.associatedCampaignIds.map((id) => campaignNames[id] ?? id).join(" · ")}
+                  </p>
                 ) : null}
               </article>
             ))}

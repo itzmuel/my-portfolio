@@ -33,12 +33,30 @@ export function FeaturedCampaign({ campaign }: { campaign?: PublicMarketingCampa
       <div className="flex min-w-0 flex-col justify-center p-[16px] sm:p-[24px] lg:p-[32px]">
         <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#A78BFA]">{campaign.category}</p>
         <h3 className="mt-4 break-words text-4xl font-semibold leading-[1] tracking-[-0.05em] text-[#F5F3FF]">{campaign.title}</h3>
-        {campaign.brand ? <p className="mt-3 text-sm text-[#C8BCE5]">{campaign.brand}</p> : null}
+        {campaign.brand ? <p className="mt-3 text-sm text-[#C8BCE5]">{campaign.brand}{campaign.agency ? ` · ${campaign.agency}` : ""}{campaign.period ? ` · ${campaign.period}` : ""}</p> : null}
         <p className="mt-5 break-words text-base leading-8 text-[#C8BCE5]">{campaign.summary}</p>
         {campaign.role ? <p className="mt-5 text-sm text-[#F97316]">Individual role: {campaign.role}</p> : null}
+        {campaign.outcomes?.find((outcome) => outcome.featuredMetric) ? (() => {
+          const metric = campaign.outcomes?.find((outcome) => outcome.featuredMetric);
+          if (!metric) return null;
+          const value = typeof metric.numericValue === "number"
+            ? `${metric.displayPrefix ?? ""}${metric.numericValue.toLocaleString("en-CA")}${metric.displaySuffix ?? ""}`
+            : metric.qualitativeDescription;
+          return value ? (
+            <div className="mt-6 border-l border-[#F97316]/60 pl-5">
+              <p className="text-4xl font-semibold tracking-[-0.05em] text-[#F5F3FF]">{value}</p>
+              <p className="mt-2 text-sm text-[#C8BCE5]">{metric.displayLabel}</p>
+            </div>
+          ) : null;
+        })() : null}
         {campaign.contributions?.length ? (
           <ul className="mt-5 space-y-2 text-sm leading-6 text-[#C8BCE5]">
             {campaign.contributions.map((item) => <li key={item} className="break-words">• {item}</li>)}
+          </ul>
+        ) : null}
+        {campaign.outcomeDescriptions?.length ? (
+          <ul className="mt-5 space-y-2 text-sm leading-6 text-[#C8BCE5]">
+            {campaign.outcomeDescriptions.slice(0, 3).map((item) => <li key={item} className="break-words">• {item}</li>)}
           </ul>
         ) : null}
         {campaign.externalCampaignUrl || campaign.caseStudyUrl ? (

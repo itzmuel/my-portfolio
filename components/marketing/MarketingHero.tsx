@@ -14,11 +14,11 @@ export function MarketingHero() {
         </div>
         <div className="min-w-0 border-l border-white/12 pl-6 sm:pl-8 lg:mb-2">
           <p className="max-w-xl break-words text-lg leading-8 text-[#C8BCE5] sm:text-xl sm:leading-9">
-            I&apos;m Samuel Onyenwe, a marketing professional with a background in brand strategy, campaign coordination and digital product development. I bring creative thinking, commercial understanding and technology together to create meaningful brand experiences.
+            I&apos;m Samuel Onyenwe, a marketing professional with experience in brand strategy, experiential marketing and digital product development. I connect business objectives with creative execution, consumer engagement and technology to build meaningful brand experiences.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href="#work" className="site-button min-h-12 max-w-full break-words bg-[#8B5CF6] px-5 text-white hover:bg-[#7C3AED] focus-visible:outline-marketing-light">Explore my work <span aria-hidden="true" className="ml-3">→</span></a>
-            <Link href="/#contact" className="site-button min-h-12 max-w-full break-words border border-[#A78BFA]/35 bg-white/[0.03] px-5 text-[#F5F3FF] hover:bg-white/[0.07] focus-visible:outline-marketing-light">Contact me</Link>
+            <Link href="#contact" className="site-button min-h-12 max-w-full break-words border border-[#A78BFA]/35 bg-white/[0.03] px-5 text-[#F5F3FF] hover:bg-white/[0.07] focus-visible:outline-marketing-light">Contact me</Link>
           </div>
         </div>
       </div>
