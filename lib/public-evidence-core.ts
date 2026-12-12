@@ -7,6 +7,7 @@ import type {
   PublicSoftwareProject,
   TypedEvidenceReference,
 } from "@/types/portfolio";
+import { formatEmploymentPeriod } from "./employment-dates-core.ts";
 
 export type PublicEvidence = PublicEvidenceRecord;
 
@@ -106,12 +107,12 @@ export function resolveTypedEvidence(
         category: "Professional experience",
         summary:
           experience.summary ??
-          `${experience.startDate ?? ""}${experience.endDate ? ` – ${experience.endDate}` : ""}`.trim(),
+          formatEmploymentPeriod(experience),
         destination: `/about#experience-${experience.id}`,
         technologies: experience.technologies,
         employmentRole: experience.role,
         organization: experience.organization,
-        period: [experience.startDate, experience.endDate].filter(Boolean).join(" – "),
+        period: formatEmploymentPeriod(experience),
       };
     }
     default:

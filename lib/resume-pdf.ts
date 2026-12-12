@@ -20,7 +20,7 @@ const accentColor = rgb(0.08, 0.32, 0.62);
 const ruleColor = rgb(0.82, 0.85, 0.89);
 
 function pdfSafeText(value: string): string {
-  return value
+  const normalized = value
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .replace(/\u00a0/g, " ")
@@ -30,8 +30,11 @@ function pdfSafeText(value: string): string {
     .replace(/…/g, "...")
     .replace(/×/g, "x")
     .replace(/·/g, " | ")
-    .replace(/•/g, "-")
-    .replace(/[^\x20-\x7E]/g, "?");
+    .replace(/•/g, "-");
+  return Array.from(normalized, (character) => {
+    if (/^[\x20-\x7E]$/.test(character)) return character;
+    return `[U+${character.codePointAt(0)!.toString(16).toUpperCase()}]`;
+  }).join("");
 }
 
 function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
@@ -177,12 +180,27 @@ export async function renderResumePdf(
     });
   };
 
-  const drawSectionTitle = (title: string) => {
-    ensureSpace(54);
+  const drawSectionTitle = (
+    title: string,
+    lead?: { title?: string; subtitle?: string; content?: string; contentSize?: number },
+  ) => {
+    const sectionTitleLines = wrapText(title.toUpperCase(), bold, 10, pageWidth - margin * 2);
+    const leadTitleLines = lead?.title ? wrapText(lead.title, bold, 10, pageWidth - margin * 2) : [];
+    const leadSubtitleLines = lead?.subtitle
+      ? wrapText(lead.subtitle, regular, 8.5, pageWidth - margin * 2)
+      : [];
+    const firstContentLine = lead?.content
+      ? wrapText(lead.content, regular, lead.contentSize ?? 9.5, pageWidth - margin * 2)[0]
+      : undefined;
+    const requiredSpace =
+      29 +
+      sectionTitleLines.length * 10 * 1.45 +
+      leadTitleLines.length * 10 * 1.45 +
+      leadSubtitleLines.length * 8.5 * 1.45 +
+      (firstContentLine ? (lead?.contentSize ?? 9.5) * 1.45 : 0);
+    ensureSpace(Math.max(54, requiredSpace));
     y -= 8;
-    page.drawText(pdfSafeText(title.toUpperCase()), {
-      x: margin,
-      y,
+    drawLines(sectionTitleLines, {
       size: 10,
       font: bold,
       color: accentColor,
@@ -197,12 +215,20 @@ export async function renderResumePdf(
     y -= 14;
   };
 
-  const drawSubheading = (title: string, subtitle?: string) => {
+  const drawSubheading = (
+    title: string,
+    subtitle?: string,
+    firstContent?: string,
+    contentSize = 9.5,
+  ) => {
     const titleLines = wrapText(title, bold, 10, pageWidth - margin * 2);
     const subtitleLines = subtitle ? wrapText(subtitle, regular, 8.5, pageWidth - margin * 2) : [];
+    const firstContentLine = firstContent
+      ? wrapText(firstContent, regular, contentSize, pageWidth - margin * 2)[0]
+      : undefined;
     const titleHeight = titleLines.length * 10 * 1.45;
     const subtitleHeight = subtitleLines.length * 8.5 * 1.45;
-    ensureSpace(titleHeight + subtitleHeight);
+    ensureSpace(titleHeight + subtitleHeight + (firstContentLine ? contentSize * 1.45 : 0));
     drawLines(titleLines, { size: 10, font: bold, color: bodyColor });
     if (subtitleLines.length) {
       drawLines(subtitleLines, { size: 8.5, font: regular, color: mutedColor });
@@ -253,21 +279,35 @@ export async function renderResumePdf(
   drawParagraph(document.location, { size: 9, color: mutedColor });
   for (const contact of document.contact) drawContact(contact.label, contact.value);
 
-  drawSectionTitle("Professional summary");
+  drawSectionTitle("Professional summary", { content: document.professionalSummary });
   drawParagraph(document.professionalSummary);
 
   if (document.skillGroups.length) {
-    drawSectionTitle("Capabilities");
+    const firstGroup = document.skillGroups[0];
+    drawSectionTitle("Capabilities", {
+      title: firstGroup.title,
+      content: firstGroup.items.join(" · "),
+    });
     for (const group of document.skillGroups) {
-      drawSubheading(group.title);
-      drawParagraph(group.items.join(" · "), { size: 9, indent: 8 });
+      const content = group.items.join(" · ");
+      drawSubheading(group.title, undefined, content, 9);
+      drawParagraph(content, { size: 9, indent: 8 });
     }
   }
 
   if (document.employmentSections.length) {
-    drawSectionTitle("Professional experience");
+    const firstJob = document.employmentSections[0];
+    drawSectionTitle("Professional experience", {
+      title: `${firstJob.role} — ${firstJob.organization}`,
+      subtitle: firstJob.period,
+      content: firstJob.summary ?? firstJob.responsibilities[0],
+    });
     for (const job of document.employmentSections) {
-      drawSubheading(`${job.role} — ${job.organization}`, job.period);
+      drawSubheading(
+        `${job.role} — ${job.organization}`,
+        job.period,
+        job.summary ?? job.responsibilities[0],
+      );
       if (job.summary) drawParagraph(job.summary);
       for (const responsibility of job.responsibilities) drawParagraph(`- ${responsibility}`, { indent: 8 });
       y -= 5;
@@ -275,10 +315,20 @@ export async function renderResumePdf(
   }
 
   if (document.projectSections.length) {
-    drawSectionTitle("Selected projects");
+    const firstProject = document.projectSections[0];
+    const firstProjectDescriptors = [
+      firstProject.category,
+      firstProject.projectType,
+      firstProject.lifecycleStatus,
+    ].filter(Boolean);
+    drawSectionTitle("Selected projects", {
+      title: firstProject.title,
+      subtitle: firstProjectDescriptors.join(" | "),
+      content: firstProject.summary,
+    });
     for (const project of document.projectSections) {
       const descriptors = [project.category, project.projectType, project.lifecycleStatus].filter(Boolean);
-      drawSubheading(project.title, descriptors.join(" | "));
+      drawSubheading(project.title, descriptors.join(" | "), project.summary);
       drawParagraph(project.summary);
       if (project.technologies.length) {
         drawParagraph(`Technologies: ${project.technologies.join(", ")}`, { size: 8.5, color: mutedColor });
@@ -288,9 +338,18 @@ export async function renderResumePdf(
   }
 
   if (document.campaignSections.length) {
-    drawSectionTitle("Selected campaign work");
+    const firstCampaign = document.campaignSections[0];
+    drawSectionTitle("Selected campaign work", {
+      title: firstCampaign.title,
+      subtitle: firstCampaign.category,
+      content: firstCampaign.summary ?? firstCampaign.contributions[0],
+    });
     for (const campaign of document.campaignSections) {
-      drawSubheading(campaign.title, campaign.category);
+      drawSubheading(
+        campaign.title,
+        campaign.category,
+        campaign.summary ?? campaign.contributions[0],
+      );
       drawParagraph(campaign.summary);
       for (const contribution of campaign.contributions) drawParagraph(`- ${contribution}`, { indent: 8 });
       if (campaign.campaignOutcome) drawParagraph(campaign.campaignOutcome, { size: 8.5, color: mutedColor });
@@ -299,23 +358,37 @@ export async function renderResumePdf(
   }
 
   if (document.education.length) {
-    drawSectionTitle("Education");
+    const firstEducation = document.education[0];
+    drawSectionTitle("Education", {
+      title: firstEducation.qualification,
+      subtitle: firstEducation.institution,
+      content: firstEducation.field,
+      contentSize: 8.5,
+    });
     for (const item of document.education) {
-      drawSubheading(item.qualification, item.institution);
+      drawSubheading(item.qualification, item.institution, item.field, 8.5);
       if (item.field) drawParagraph(item.field, { size: 8.5, color: mutedColor });
     }
   }
 
   if (document.recognition.length) {
-    drawSectionTitle("Recognition");
+    const firstRecognition = document.recognition[0];
+    drawSectionTitle("Recognition", {
+      title: firstRecognition.title,
+      subtitle: firstRecognition.awardingBody,
+      content: firstRecognition.description,
+    });
     for (const item of document.recognition) {
-      drawSubheading(item.title, item.awardingBody);
+      drawSubheading(item.title, item.awardingBody, item.description);
       if (item.description) drawParagraph(item.description);
     }
   }
 
   if (document.certifications.length) {
-    drawSectionTitle("Certification");
+    const firstCertification = document.certifications[0];
+    drawSectionTitle("Certification", {
+      content: `${firstCertification.name} — ${firstCertification.status} (${firstCertification.issuer})`,
+    });
     for (const item of document.certifications) {
       drawParagraph(`${item.name} — ${item.status} (${item.issuer})`);
     }

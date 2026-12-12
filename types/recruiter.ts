@@ -89,6 +89,7 @@ export interface RecruiterEmployment {
   id: string;
   role: string;
   organization: string;
+  employmentStatus: "current" | "completed" | "unknown";
   startDate?: string;
   endDate?: string;
   summary?: string;

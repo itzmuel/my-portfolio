@@ -12,6 +12,7 @@ const navigationLinks = [
     href: homepageFeaturedWork.length > 0 ? "#work" : "/developer/projects",
   },
   { label: "About", href: "/about" },
+  { label: "Dual Edge AI", href: "/assistant" },
   { label: "Recruiter profiles", href: "/recruiter" },
   { label: "Contact", href: "#contact" },
 ] as const;

@@ -74,6 +74,7 @@ function resolveEmployment(
       id: record.id,
       role: record.role,
       organization: record.organization,
+      employmentStatus: record.employmentStatus,
       startDate: record.startDate,
       endDate: record.endDate,
       summary: record.summary,
@@ -123,7 +124,8 @@ export function resolveRecruiterProfileCore(
     selectedRole.resumeEvidenceReferences.filter((reference) => reference.type !== "experience"),
     data.collections,
   );
-  const skillKeywords = buildSkillKeywords(capabilities, resumeEvidence, experience);
+  const resumeExperience = selectedRole.id === "general" ? experience.slice(0, 3) : experience;
+  const skillKeywords = buildSkillKeywords(capabilities, resumeEvidence, resumeExperience);
 
   return {
     role: roleOption(selectedRole),
@@ -138,7 +140,7 @@ export function resolveRecruiterProfileCore(
     featuredEvidence,
     supportingEvidence,
     resumeEvidence,
-    experience: selectedRole.id === "general" ? experience.slice(0, 3) : experience,
+    experience: resumeExperience,
     skillKeywords,
     education: byConfiguredIds(selectedRole.educationReferences, data.education),
     recognition: byConfiguredIds(selectedRole.recognitionReferences, data.recognition),

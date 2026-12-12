@@ -115,6 +115,7 @@ export interface ProfessionalExperience {
   marketingRoleRelevance?: readonly string[];
   associatedCampaignIds?: readonly string[];
   publicVisibility?: boolean;
+  employmentStatus: "current" | "completed" | "unknown";
   startDate?: string;
   endDate?: string;
   employmentType?: string;
@@ -132,6 +133,7 @@ export interface PublicProfessionalExperience {
   id: string;
   role: string;
   organization: string;
+  employmentStatus: "current" | "completed" | "unknown";
   startDate?: string;
   endDate?: string;
   summary?: string;

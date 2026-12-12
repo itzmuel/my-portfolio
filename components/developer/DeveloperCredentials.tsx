@@ -1,4 +1,5 @@
 import { certificationRecords, educationRecords, recognitionRecords } from "@/data/developer";
+import { formatEmploymentPeriod } from "@/lib/employment-dates-core";
 import { publicProfessionalExperience } from "@/data/experience";
 
 const certificationStatusLabels = {
@@ -57,7 +58,7 @@ export function DeveloperCredentials() {
                 <p className="mt-2 text-sm text-slate-300">
                   {[
                     record.organization,
-                    [record.startDate, record.endDate].filter(Boolean).join(" – "),
+                    formatEmploymentPeriod(record),
                     record.employmentType,
                     record.location,
                   ]

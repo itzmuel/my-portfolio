@@ -1,10 +1,6 @@
 import type { RecruiterProfileDTO } from "@/types/recruiter";
+import { formatEmploymentPeriod } from "./employment-dates-core.ts";
 import { formatCampaignMetric } from "./campaign-metrics.ts";
-
-function formatEmploymentPeriod(startDate?: string, endDate?: string): string {
-  if (!startDate) return endDate ?? "";
-  return `${startDate} – ${endDate ?? "Present"}`;
-}
 
 function isRepeatedResponsibility(summary: string | undefined, responsibility: string): boolean {
   return Boolean(summary?.toLocaleLowerCase().includes(responsibility.trim().toLocaleLowerCase()));
@@ -95,7 +91,7 @@ export function buildResumeDocument(profile: RecruiterProfileDTO): ResumeDocumen
     employmentSections: profile.experience.map((item) => ({
       role: item.role,
       organization: item.organization,
-      period: formatEmploymentPeriod(item.startDate, item.endDate),
+      period: formatEmploymentPeriod(item),
       summary: item.summary,
       responsibilities: item.responsibilities.filter(
         (responsibility) => !isRepeatedResponsibility(item.summary, responsibility),

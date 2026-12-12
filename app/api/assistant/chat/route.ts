@@ -1,0 +1,143 @@
+import "server-only";
+
+import { getAssistantConfiguration } from "@/lib/assistant/config";
+import { reserveAssistantBudget } from "@/lib/assistant/limits";
+import { assistantKnowledge } from "@/lib/assistant/knowledge";
+import {
+  isPublicRoleId,
+  parseAssistantRequest,
+  retrieveAssistantContext,
+  getAssistantInstructions,
+  buildAssistantProviderInput,
+  createAssistantActions,
+  parseAssistantProviderOutput,
+  ASSISTANT_LIMITS,
+} from "@/lib/assistant/core";
+import { openAIAssistantProvider } from "@/lib/assistant/provider";
+
+export const runtime = "nodejs";
+
+function jsonResponse(body: unknown, status: number, retryAfter?: number): Response {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "private, no-store, max-age=0",
+    "X-Robots-Tag": "noindex, nofollow",
+    "X-Content-Type-Options": "nosniff",
+    Vary: "Origin",
+  });
+  if (retryAfter) headers.set("Retry-After", String(retryAfter));
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+async function readLimitedBody(
+  request: Request,
+  maximumBytes: number,
+): Promise<{ text: string } | { tooLarge: true }> {
+  const reader = request.body?.getReader();
+  if (!reader) return { text: "" };
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maximumBytes) {
+        await reader.cancel();
+        return { tooLarge: true };
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return { text };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export async function POST(request: Request) {
+  const configuration = getAssistantConfiguration();
+  if (!configuration.enabled) {
+    return jsonResponse({
+      error: configuration.reason === "production-guard"
+        ? "The assistant is disabled until shared production abuse and budget controls are configured."
+        : "The assistant is not configured.",
+    }, 503);
+  }
+
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return jsonResponse({ error: "Cross-origin requests are not accepted." }, 403);
+  }
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    return jsonResponse({ error: "Send a JSON request." }, 415);
+  }
+  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  if (declaredLength > 24_000) {
+    return jsonResponse({ error: "The request is too large." }, 413);
+  }
+
+  let bodyRead: Awaited<ReturnType<typeof readLimitedBody>>;
+  try {
+    bodyRead = await readLimitedBody(request, 24_000);
+  } catch {
+    return jsonResponse({ error: "The request body could not be read." }, 400);
+  }
+  if ("tooLarge" in bodyRead) {
+    return jsonResponse({ error: "The request is too large." }, 413);
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(bodyRead.text);
+  } catch {
+    return jsonResponse({ error: "The request body must be valid JSON." }, 400);
+  }
+  const parsedRequest = parseAssistantRequest(body, (value) =>
+    isPublicRoleId(value, assistantKnowledge.roles),
+  );
+  if (!parsedRequest) {
+    return jsonResponse({ error: "The assistant request is invalid or exceeds its limits." }, 400);
+  }
+
+  let context;
+  try {
+    context = retrieveAssistantContext(assistantKnowledge, parsedRequest);
+  } catch {
+    return jsonResponse({ error: "The selected public profile is unavailable." }, 400);
+  }
+  const actions = createAssistantActions(context.role);
+  const input = buildAssistantProviderInput(
+    parsedRequest.messages,
+    context.promptContext,
+    parsedRequest.jobDescription,
+  );
+  const instructions = getAssistantInstructions(parsedRequest.mode, context.role);
+  const budget = reserveAssistantBudget(input.length + instructions.length);
+  if (!budget.allowed) {
+    return jsonResponse(
+      { error: "The local assistant request budget has been reached. Try again later." },
+      429,
+      budget.retryAfterSeconds,
+    );
+  }
+
+  try {
+    const output = await openAIAssistantProvider.generate({
+      model: configuration.model,
+      instructions,
+      input,
+    });
+    const reply = parseAssistantProviderOutput(output, context.evidence, actions);
+    if (reply.answer.length > ASSISTANT_LIMITS.responseCharacters) {
+      return jsonResponse({ error: "The assistant response exceeded its limit." }, 502);
+    }
+    return jsonResponse(reply, 200);
+  } catch (error) {
+    console.error("Dual Edge assistant request failed.", error instanceof Error ? error.name : "UnknownError");
+    return jsonResponse({ error: "The assistant could not complete this request. Please try again." }, 502);
+  } finally {
+    budget.release();
+  }
+}

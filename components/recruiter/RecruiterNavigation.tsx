@@ -8,6 +8,7 @@ const links = [
   { label: "Engineering", href: "/developer" },
   { label: "Marketing", href: "/marketing" },
   { label: "Recruiter", href: "/recruiter" },
+  { label: "Dual Edge AI", href: "/assistant" },
   { label: "Résumés", href: "/recruiter/resumes" },
   { label: "Contact", href: "/recruiter#recruiter-contact" },
 ] as const;

@@ -89,6 +89,12 @@ export default async function ResumeLibraryPage({ searchParams }: ResumeLibraryP
               >
                 View matching recruiter profile
               </Link>
+              <Link
+                href={`/assistant?mode=resume-recommendation&role=${encodeURIComponent(profile.role.id)}`}
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-developer"
+              >
+                Ask Dual Edge AI for résumé guidance
+              </Link>
             </div>
             <ResumePreview document={document} />
           </section>

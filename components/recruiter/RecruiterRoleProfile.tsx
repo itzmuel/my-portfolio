@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatEmploymentPeriod } from "@/lib/employment-dates-core";
 import type { RecruiterProfileDTO } from "@/types/recruiter";
 import { RecruiterEvidenceCard } from "./RecruiterEvidenceCard";
 import { RecruiterShareProfile } from "./RecruiterShareProfile";
@@ -73,7 +74,7 @@ export function RecruiterRoleProfile({ profile }: { profile: RecruiterProfileDTO
                 <div className="mt-5 space-y-4">
                   {profile.experience.map((item) => (
                     <article key={item.id} className="min-w-0 rounded-xl border border-white/10 bg-surface-strong p-5">
-                      <p className="font-mono text-xs text-slate-400">{[item.startDate, item.endDate].filter(Boolean).join(" – ")}</p>
+                      <p className="font-mono text-xs text-slate-400">{formatEmploymentPeriod(item)}</p>
                       <h4 className="mt-2 break-words text-lg font-semibold text-white">{item.role}</h4>
                       <p className="mt-1 break-words text-sm text-slate-300">{item.organization}</p>
                       {item.summary ? <p className="mt-3 break-words text-sm leading-6 text-slate-300">{item.summary}</p> : null}
@@ -132,6 +133,12 @@ export function RecruiterRoleProfile({ profile }: { profile: RecruiterProfileDTO
               className="mt-5 flex min-h-11 items-center justify-center rounded-lg bg-developer px-4 py-3 text-center text-sm font-semibold text-white hover:bg-developer/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-developer"
             >
               Preview résumé
+            </Link>
+            <Link
+              href={`/assistant?mode=role-exploration&role=${encodeURIComponent(profile.role.id)}`}
+              className="mt-2 flex min-h-11 items-center justify-center rounded-lg border border-developer-light/30 px-4 py-3 text-center text-sm font-semibold text-developer-light hover:bg-developer-light/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-developer"
+            >
+              Ask Dual Edge AI about this role
             </Link>
             <Link
               href={`/api/resume/${profile.role.id}`}

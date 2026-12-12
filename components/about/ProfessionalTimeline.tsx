@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { publicProfessionalExperience } from "@/data/experience";
 import { publicMarketingCampaigns } from "@/data/marketing";
+import { formatEmploymentPeriod } from "@/lib/employment-dates-core";
 
 export function ProfessionalTimeline() {
   const records = publicProfessionalExperience;
@@ -16,7 +17,7 @@ export function ProfessionalTimeline() {
           {records.map((record) => (
             <article id={`experience-${record.id}`} tabIndex={-1} key={record.id} className="scroll-mt-24 grid min-w-0 gap-4 rounded-xl border border-white/10 bg-surface-strong p-4 sm:p-6 md:grid-cols-[10rem_1fr]">
               <p className="font-mono text-[11px] uppercase leading-6 tracking-[0.12em] text-slate-400">
-                {[record.startDate, record.endDate].filter(Boolean).join(" – ")}
+                {formatEmploymentPeriod(record)}
               </p>
               <div className="min-w-0">
                 <h3 className="break-words text-xl font-semibold text-white">{record.role}</h3>

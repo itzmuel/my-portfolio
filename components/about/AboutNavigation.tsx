@@ -15,6 +15,7 @@ function focusAnchorTarget(href: string) {
 const links = [
   { label: "Home", href: "/" },
   { label: "About", href: "/about" },
+  { label: "Dual Edge AI", href: "/assistant" },
   { label: "Engineering", href: "/developer" },
   { label: "Marketing", href: "/marketing" },
   { label: "Recruiter profiles", href: "/recruiter" },

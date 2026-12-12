@@ -1,5 +1,6 @@
 import { educationRecords } from "@/data/developer";
 import { publicProfessionalExperience } from "@/data/experience";
+import { formatEmploymentPeriod } from "@/lib/employment-dates-core";
 import { publicMarketingCampaigns } from "@/data/marketing";
 
 export function MarketingExperience() {
@@ -27,7 +28,7 @@ export function MarketingExperience() {
           <div className="grid gap-4">
             {experience.map((record) => (
               <article key={record.id} className="min-w-0 rounded-2xl border border-white/10 bg-[#211831]/70 p-[16px] sm:p-[24px]">
-                <p className="break-words text-xs uppercase tracking-[0.16em] text-[#F97316]">{record.organization} · {[record.startDate, record.endDate].filter(Boolean).join(" – ")}</p>
+                <p className="break-words text-xs uppercase tracking-[0.16em] text-[#F97316]">{record.organization} · {formatEmploymentPeriod(record)}</p>
                 <h3 className="mt-3 break-words text-2xl font-semibold text-[#F5F3FF]">{record.role}</h3>
                 {record.summary ? <p className="mt-4 break-words text-sm leading-7 text-[#C8BCE5]">{record.summary}</p> : null}
                 {record.responsibilities?.length ? (

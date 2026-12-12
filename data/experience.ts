@@ -9,6 +9,7 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     role: "Application Developer",
     organization: "ITWIZE",
     publicVisibility: true,
+    employmentStatus: "completed",
     startDate: "2022",
     endDate: "2023",
     summary:
@@ -41,6 +42,7 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     marketingRoleRelevance: ["brand strategy", "project coordination", "client communication"],
     associatedCampaignIds: ["flying-fish-pool-party", "castle-lite-nba-24"],
     publicVisibility: true,
+    employmentStatus: "completed",
     startDate: "January 2023",
     endDate: "August 2024",
     summary:
@@ -68,6 +70,7 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     id: "helgg-e-mobility-brand-strategy",
     role: "Brand strategy and operations",
     organization: "Helgg e-mobility",
+    employmentStatus: "completed",
     startDate: "2018",
     endDate: "2021",
     summary:
@@ -96,6 +99,7 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     id: "fidelity-bank-production-sales-intern",
     role: "Production Sales Intern",
     organization: "Fidelity Bank PLC",
+    employmentStatus: "completed",
     startDate: "June 2016",
     endDate: "July 2017",
     employmentType: "Internship",
@@ -116,6 +120,7 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     id: "supremelink-technician",
     role: "Computer Technician",
     organization: "Supremelink Technologies",
+    employmentStatus: "unknown",
     technologies: ["Windows", "Hardware Support", "Networking", "Troubleshooting"],
     verificationSources: [
       {
@@ -133,6 +138,7 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     id: "freelance-developer",
     role: "Freelance Developer",
     organization: "Self-Employed",
+    employmentStatus: "unknown",
     verificationSources: [
       {
         kind: "owner",
@@ -184,6 +190,7 @@ export const publicProfessionalExperienceData: readonly PublicProfessionalExperi
     id: record.id,
     role: record.role,
     organization: record.organization,
+    employmentStatus: record.employmentStatus,
     startDate: record.startDate,
     endDate: record.endDate,
     summary: record.summary,
