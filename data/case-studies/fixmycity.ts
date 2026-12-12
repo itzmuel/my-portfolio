@@ -98,12 +98,8 @@ export const fixMyCityCaseStudy: CaseStudyRecord = {
       eyebrow: "07 / Product",
       heading: "Application screens",
       type: "gallery",
-      items: [
-        { src: "/images/projects/fixmycity/screenshots/my-reports.png", alt: "FixMyCity home dashboard with report, community and report issue actions", title: "Home dashboard", description: "The main dashboard provides access to reporting and community information." },
-        { src: "/images/projects/fixmycity/screenshots/help-safety.png", alt: "FixMyCity report issue category selection screen", title: "Report issue", description: "Users choose an issue category before entering report details." },
-        { src: "/images/projects/fixmycity/screenshots/home-dashboard.png", alt: "FixMyCity My Reports screen listing submitted and resolved reports", title: "My reports", description: "The personal report view displays submitted reports and status labels." },
-        { src: "/images/projects/fixmycity/screenshots/report-flow.png", alt: "FixMyCity Help and Safety screen with emergency guidance and reporting categories", title: "Help and safety", description: "The application provides help and emergency guidance alongside issue reporting." },
-      ],
+      mode: "engineering",
+      items: [],
     },
     {
       id: "admin-system",

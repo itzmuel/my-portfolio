@@ -7,14 +7,14 @@ interface GalleryItem {
   description?: string;
 }
 
-export function CaseStudyGallery({ items }: { items: readonly GalleryItem[] }) {
+export function CaseStudyGallery({ items, mode = "engineering" }: { items: readonly GalleryItem[]; mode?: "engineering" | "marketing" }) {
   if (items.length === 0) return null;
   return (
-    <div className="mt-8 grid gap-5 md:grid-cols-2">
+    <div className={mode === "engineering" ? "mt-8 grid gap-5 md:grid-cols-2" : "mt-8 grid gap-5 sm:grid-cols-2"}>
       {items.map((item) => (
         <figure key={item.src} className="min-w-0 rounded-xl border border-white/10 bg-surface-strong p-4 sm:p-6">
-          <div className="relative mx-auto aspect-[9/16] w-full max-w-[17rem] overflow-hidden rounded-xl border border-white/10 bg-background">
-            <Image src={item.src} alt={item.alt} fill sizes="(min-width: 768px) 35vw, 78vw" className="object-contain" />
+          <div className={mode === "engineering" ? "relative mx-auto aspect-[9/16] w-full max-w-[17rem] overflow-hidden rounded-xl border border-white/10 bg-background" : "relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-white/10 bg-surface-strong"}>
+            <Image src={item.src} alt={item.alt} fill sizes={mode === "engineering" ? "(min-width: 768px) 35vw, 78vw" : "(min-width: 768px) 50vw, 100vw"} className={mode === "engineering" ? "object-contain" : "object-cover"} />
           </div>
           <figcaption className="mt-4">
             <h3 className="text-xl font-semibold text-white">{item.title}</h3>

@@ -2,15 +2,17 @@ import type { PublicCaseStudyRecord } from "@/types/case-study";
 import { publicMarketingCampaigns } from "@/data/marketing";
 import { CaseStudyContents } from "@/components/case-study/CaseStudyContents";
 import { CaseStudyHero } from "@/components/case-study/CaseStudyHero";
-import { CaseStudyMetrics } from "@/components/case-study/CaseStudyMetrics";
 import { CaseStudyNavigation } from "@/components/case-study/CaseStudyNavigation";
 import { CaseStudyRelatedWork } from "@/components/case-study/CaseStudyRelatedWork";
 import { CaseStudySection } from "@/components/case-study/CaseStudySection";
 import { SiteFooter } from "@/components/site-footer";
+import { formatCampaignMetric } from "@/lib/campaign-metrics";
 
 export function MarketingCaseStudy({ study }: { study: PublicCaseStudyRecord }) {
   const campaign = publicMarketingCampaigns.find((item) => item.id === study.sourceId);
   if (!campaign) return null;
+  const primaryOutcome = campaign.outcomes?.find((outcome) => outcome.featuredMetric);
+  const formattedMetric = primaryOutcome ? formatCampaignMetric(primaryOutcome) : undefined;
   const metadata = [
     { label: "Brand", value: campaign.brand ?? study.title },
     { label: "Agency", value: campaign.agency ?? "Not specified" },
@@ -23,19 +25,23 @@ export function MarketingCaseStudy({ study }: { study: PublicCaseStudyRecord }) 
     <>
       <CaseStudyNavigation discipline="Marketing" title={study.title} />
       <main className="min-h-screen bg-marketing-bg text-marketing-foreground">
-        <CaseStudyHero study={study} backHref="/marketing#work" backLabel="Back to marketing work" metadata={metadata} />
+        <CaseStudyHero
+          study={study}
+          backHref="/marketing#work"
+          backLabel="Back to marketing work"
+          metadata={metadata}
+          heroMetric={formattedMetric && primaryOutcome ? { value: formattedMetric, label: primaryOutcome.displayLabel } : undefined}
+        />
         <div className="site-container grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
           <CaseStudyContents sections={study.sections} />
           <div className="min-w-0">
-            {study.sections.map((section, index) => (
-              <div key={section.id}>
-                <CaseStudySection section={section} index={index} />
-                {section.type === "metrics" ? (
-                  <CaseStudyMetrics sourceId={study.sourceId} outcomeIds={section.outcomeIds} />
-                ) : null}
-              </div>
-            ))}
-            <CaseStudyRelatedWork ids={study.relatedIds} />
+            {study.sections.map((section, index) => {
+              const metricOutcomes = section.type === "metrics"
+                ? campaign.outcomes?.filter((outcome) => section.outcomeIds.includes(outcome.id) && outcome.featuredMetric)
+                : undefined;
+              return <CaseStudySection key={section.id} section={section} index={index} metricOutcomes={metricOutcomes} />;
+            })}
+            <CaseStudyRelatedWork ids={study.relatedIds} discipline="Marketing" />
           </div>
         </div>
       </main>

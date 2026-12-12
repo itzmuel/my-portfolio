@@ -23,7 +23,11 @@ export function MarketingWork() {
         <FeaturedCampaign campaign={featured} />
         {visibleSelected.length > 0 ? (
           <div className="mt-8 grid gap-5 md:grid-cols-2">
-            {visibleSelected.map((campaign) => <CampaignCard key={campaign.id} campaign={campaign} />)}
+            {visibleSelected.map((campaign) => (
+              <div key={campaign.id} id={`campaign-${campaign.id}`} className="scroll-mt-24">
+                <CampaignCard campaign={campaign} />
+              </div>
+            ))}
           </div>
         ) : null}
       </div>

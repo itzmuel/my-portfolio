@@ -22,8 +22,12 @@ export type ProjectDeploymentStatus =
 
 export type ProjectVisibility = "public" | "confidential" | "unconfirmed";
 
+export type VerificationSourceKind = "repository" | "owner" | "deployment";
+
 export interface VerificationSource {
-  kind: "repository" | "owner" | "deployment";
+  kind: VerificationSourceKind;
+  sourceKind?: VerificationSourceKind;
+  verificationStatus?: VerificationStatus;
   status: VerificationStatus;
   label: string;
   href?: string;
@@ -151,6 +155,7 @@ export interface EducationRecord {
 export interface RecognitionRecord {
   id: string;
   title: string;
+  description?: string;
   projectId?: string;
   awardingBody?: string;
   year?: string;
@@ -206,7 +211,7 @@ export interface CampaignOutcome {
   measurementScope?: string;
   measurementPeriod?: string;
   qualitativeDescription?: string;
-  verificationSource: VerificationStatus;
+  verificationSource: VerificationSourceKind;
   verificationStatus: VerificationStatus;
   publicVisibility: boolean;
   featuredMetric?: boolean;

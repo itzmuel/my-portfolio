@@ -1,34 +1,53 @@
+import "server-only";
+
 import { fixMyCityCaseStudy } from "@/data/case-studies/fixmycity";
 import { flyingFishPoolPartyCaseStudy } from "@/data/case-studies/flying-fish-pool-party";
-import { marketingCampaigns, publicMarketingCampaigns } from "@/data/marketing";
-import { softwareProjects } from "@/data/projects";
+import { publicMarketingCampaigns } from "@/data/marketing";
+import { publicSoftwareProjects } from "@/data/projects";
 import type { PublicCaseStudyRecord } from "@/types/case-study";
 
 const caseStudies = [fixMyCityCaseStudy, flyingFishPoolPartyCaseStudy] as const;
 
-export function resolvePublicCaseStudy(slug: string): PublicCaseStudyRecord | null {
+export function resolvePublicCaseStudy(
+  slug: string,
+  expectedDiscipline?: "Engineering" | "Marketing",
+): PublicCaseStudyRecord | null {
   const record = caseStudies.find((item) => item.slug === slug);
-  if (!record || record.visibility !== "public" || record.publicationStatus !== "published") {
+  if (
+    !record ||
+    record.visibility !== "public" ||
+    record.publicationStatus !== "published" ||
+    (expectedDiscipline && record.discipline !== expectedDiscipline)
+  ) {
     return null;
   }
 
   if (record.discipline === "Engineering") {
-    const project = softwareProjects.find(
-      (item) =>
-        item.id === record.sourceId &&
-        item.visibility === "public" &&
-        item.verificationStatus === "verified",
-    );
+    const project = publicSoftwareProjects.find((item) => item.id === record.sourceId);
     if (!project) return null;
   } else if (record.discipline === "Marketing") {
     const campaign = publicMarketingCampaigns.find((item) => item.id === record.sourceId);
-    if (!campaign) {
-      const source = marketingCampaigns.find((item) => item.id === record.sourceId);
-      if (!source || source.visibility !== "public" || source.publicationPermission !== "confirmed") {
-        return null;
-      }
-    }
+    if (!campaign) return null;
   }
+
+  const publicSections = record.sections.map((section) => {
+    if (section.type !== "gallery") return section;
+    if (record.discipline === "Engineering") {
+      const project = record.discipline === "Engineering"
+        ? publicSoftwareProjects.find((item) => item.id === record.sourceId)
+        : undefined;
+      return {
+        ...section,
+        items: project?.screenshots?.map((shot) => ({
+          src: shot.src,
+          alt: shot.alt,
+          title: shot.title,
+          description: shot.description,
+        })) ?? [],
+      };
+    }
+    return section;
+  });
 
   return {
     id: record.id,
@@ -41,6 +60,6 @@ export function resolvePublicCaseStudy(slug: string): PublicCaseStudyRecord | nu
     seoDescription: record.seoDescription,
     heroMedia: record.heroMedia,
     relatedIds: record.relatedIds,
-    sections: record.sections,
+    sections: publicSections,
   };
 }

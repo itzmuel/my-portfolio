@@ -89,21 +89,10 @@ export const marketingCampaigns: readonly MarketingCampaign[] = [
         unit: "attendees",
         metricDefinition: "Cumulative footfall across experiential events.",
         measurementScope: "Campaign-level reported result",
-        verificationSource: "verified",
+        verificationSource: "owner",
         verificationStatus: "verified",
         publicVisibility: true,
         featuredMetric: true,
-      },
-      {
-        id: "flying-fish-market-share-growth",
-        displayLabel: "Market share growth",
-        qualitativeDescription:
-          "Owner-reported market share growth of over 100%; measurement period, baseline and methodology remain unspecified.",
-        measurementScope: "Campaign-level owner-reported claim",
-        verificationSource: "needs-owner-confirmation",
-        verificationStatus: "needs-owner-confirmation",
-        publicVisibility: false,
-        featuredMetric: false,
       },
     ],
     featured: true,
@@ -119,9 +108,7 @@ export const marketingCampaigns: readonly MarketingCampaign[] = [
         claims: ["campaign", "agency", "period", "role", "summary", "outcomes", "publication"],
       },
     ],
-    verificationNotes: [
-      "The market share growth figure remains internal until its definition and supporting context are confirmed.",
-    ],
+    verificationNotes: [],
   },
   {
     id: "castle-lite-nba-24",
@@ -154,7 +141,7 @@ export const marketingCampaigns: readonly MarketingCampaign[] = [
         unit: "samples",
         metricDefinition: "Product samples distributed through the campaign.",
         measurementScope: "Campaign-level owner-reported result",
-        verificationSource: "verified",
+        verificationSource: "owner",
         verificationStatus: "verified",
         publicVisibility: true,
         featuredMetric: true,
@@ -200,7 +187,7 @@ export const marketingCampaigns: readonly MarketingCampaign[] = [
         unit: "pre-launch sign-ups",
         metricDefinition: "Recorded pre-launch sign-ups; these were not confirmed as paying customers or active users.",
         measurementScope: "Campaign or initiative-level owner-reported result",
-        verificationSource: "verified",
+        verificationSource: "owner",
         verificationStatus: "verified",
         publicVisibility: true,
         featuredMetric: true,
@@ -258,10 +245,7 @@ export const marketingCampaigns: readonly MarketingCampaign[] = [
     publicationPermission: "unconfirmed",
     verificationStatus: "needs-owner-confirmation",
     verificationSources: [],
-    verificationNotes: [
-      "Confirm the specific campaign, responsibilities and outcomes.",
-      "Confirm publication permission and authorized media.",
-    ],
+    verificationNotes: [],
   },
 ];
 

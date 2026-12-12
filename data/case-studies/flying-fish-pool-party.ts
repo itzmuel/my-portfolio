@@ -12,7 +12,7 @@ export const flyingFishPoolPartyCaseStudy: CaseStudyRecord = {
   overview:
     "An experiential marketing campaign designed to connect Flying Fish with younger consumers through engaging pool party experiences and brand activation activities.",
   seoDescription:
-    "Explore Flying Fish Pool Party, an experiential brand activation campaign by Samuel Onyenwe and Maxx Connection.",
+    "Explore Samuel Onyenwe's contribution to the Flying Fish Pool Party experiential marketing campaign through Maxx Connection.",
   relatedIds: ["castle-lite-nba-24", "helgg-e-mobility", "ow-couture"],
   sections: [
     {
@@ -45,11 +45,8 @@ export const flyingFishPoolPartyCaseStudy: CaseStudyRecord = {
       type: "contribution",
       role: "Brand strategy and campaign support",
       description:
-        "Supported campaign development and brand activation activities through Maxx Connection, contributing to the execution of consumer-focused experiential marketing initiatives.",
-      outcomes: [
-        "Campaign support was individual and team-based rather than sole ownership.",
-        "No unconfirmed responsibility for budgets, vendors, negotiations or team leadership is claimed.",
-      ],
+        "Contributed as part of the Maxx Connection campaign team, supporting campaign development and consumer-focused brand activation activities.",
+      outcomes: [],
     },
     {
       id: "outcomes",
@@ -67,7 +64,7 @@ export const flyingFishPoolPartyCaseStudy: CaseStudyRecord = {
       type: "narrative",
       paragraphs: [
         "The portfolio owner reported strengthened brand loyalty among Gen Z and millennial consumers.",
-        "This is presented as a reported campaign outcome, not as an independently quantified customer-retention or repeat-purchase result.",
+        "This reflects reported campaign-level impact rather than independently quantified customer retention or repeat purchasing.",
       ],
     },
   ],

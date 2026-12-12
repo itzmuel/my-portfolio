@@ -23,6 +23,7 @@ export function CaseStudyNavigation({ discipline, title }: CaseStudyNavigationPr
     : [
         { label: "Home", href: "/" },
         { label: "Marketing portfolio", href: "/marketing" },
+        { label: "Selected campaigns", href: "/marketing#work" },
       ];
 
   useEffect(() => {

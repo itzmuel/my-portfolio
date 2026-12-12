@@ -223,7 +223,7 @@ export const recognitionRecords: readonly RecognitionRecord[] = [
     id: "fixmycity-best-project",
     title: "Best Project — FixMyCity",
     projectId: "fixmycity",
-    awardingBody: "Conestoga College",
+    description: "FixMyCity received Best Project recognition at Conestoga College as part of its academic capstone presentation.",    awardingBody: "Conestoga College",
     verificationSources: [
       {
         kind: "owner",

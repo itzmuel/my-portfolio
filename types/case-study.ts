@@ -12,7 +12,7 @@ export type CaseStudySection =
   | (CaseStudySectionBase & { type: "feature-grid"; items: readonly { title: string; description: string }[] })
   | (CaseStudySectionBase & { type: "workflow"; steps: readonly { title: string; description: string }[] })
   | (CaseStudySectionBase & { type: "architecture"; groups: readonly { title: string; items: readonly string[] }[]; textAlternative: string })
-  | (CaseStudySectionBase & { type: "gallery"; items: readonly { src: string; alt: string; title: string; description?: string }[] })
+  | (CaseStudySectionBase & { type: "gallery"; mode?: "engineering" | "marketing"; items: readonly { src: string; alt: string; title: string; description?: string }[] })
   | (CaseStudySectionBase & { type: "metrics"; description: string; outcomeIds: readonly string[] })
   | (CaseStudySectionBase & { type: "contribution"; role: string; description: string; outcomes: readonly string[] })
   | (CaseStudySectionBase & { type: "recognition"; title: string; description: string })
