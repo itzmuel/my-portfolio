@@ -5,6 +5,7 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     id: "itwize-application-developer",
     role: "Application Developer",
     organization: "ITWIZE",
+    publicVisibility: true,
     startDate: "2022",
     endDate: "2023",
     summary:
@@ -142,3 +143,20 @@ export const professionalExperience: readonly ProfessionalExperience[] = [
     ],
   },
 ];
+
+export const publicExperienceTimelineIds = [
+  "maxx-connection-brand-strategist",
+  "itwize-application-developer",
+  "helgg-e-mobility-brand-strategy",
+  "fidelity-bank-production-sales-intern",
+] as const;
+
+export const publicProfessionalExperience = publicExperienceTimelineIds
+  .map((id) => professionalExperience.find((record) => record.id === id))
+  .filter((record): record is ProfessionalExperience =>
+    Boolean(
+      record &&
+      record.verificationStatus === "verified" &&
+      record.publicVisibility === true,
+    ),
+  );

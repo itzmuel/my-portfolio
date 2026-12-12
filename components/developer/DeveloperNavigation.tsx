@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { portfolioProfile } from "@/data/profile";
+import { PersonalMonogram } from "@/components/brand/PersonalMonogram";
 
 const baseLinks = [
   { label: "About", href: "/about" },
@@ -78,7 +79,7 @@ export function DeveloperNavigation({ hasPublicCredentials }: DeveloperNavigatio
           href="/"
           className="rounded-sm font-semibold tracking-[-0.02em] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer"
         >
-          {portfolioProfile.name}
+          <span className="inline-flex items-center gap-2"><PersonalMonogram size={28} /><span>{portfolioProfile.name}</span></span>
           <span className="ml-2 hidden font-mono text-[10px] uppercase tracking-[0.18em] text-white/45 sm:inline">
             / Engineering
           </span>

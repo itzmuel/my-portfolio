@@ -44,7 +44,7 @@ export function CaseStudySection({ section, index, metricOutcomes }: { section: 
               <div key={group.title} className="min-w-0 rounded-xl border border-white/10 bg-surface-strong p-5">
                 <h3 className="text-lg font-semibold text-white">{group.title}</h3>
                 <ul className="mt-4 space-y-2 text-sm text-slate-300">
-                  {group.items.map((item) => <li key={item}>â€¢ {item}</li>)}
+                  {group.items.map((item) => <li key={item}>• {item}</li>)}
                 </ul>
               </div>
             ))}
@@ -87,7 +87,7 @@ export function CaseStudySection({ section, index, metricOutcomes }: { section: 
           <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-marketing-light">Role</p>
           <h3 className="mt-3 text-2xl font-semibold text-white">{section.role}</h3>
           <p className="mt-4 text-base leading-8 text-slate-300">{section.description}</p>
-          <ul className="mt-5 space-y-2 text-sm text-slate-300">{section.outcomes.map((outcome) => <li key={outcome}>â€¢ {outcome}</li>)}</ul>
+          <ul className="mt-5 space-y-2 text-sm text-slate-300">{section.outcomes.map((outcome) => <li key={outcome}>• {outcome}</li>)}</ul>
         </div>
       ) : null}
     </section>

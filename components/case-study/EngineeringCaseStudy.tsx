@@ -19,7 +19,7 @@ export function EngineeringCaseStudy({ study }: { study: PublicCaseStudyRecord }
     ...(recognition ? [{ label: "Recognition", value: recognition.title }] : []),
     ...(project.category ? [{ label: "Category", value: project.category }] : []),
     ...(project.technologies?.length
-      ? [{ label: "Technology", value: project.technologies.join(" Â· ") }]
+      ? [{ label: "Technology", value: project.technologies.join(" · ") }]
       : []),
   ];
 
@@ -33,7 +33,7 @@ export function EngineeringCaseStudy({ study }: { study: PublicCaseStudyRecord }
           backLabel="Back to project gallery"
           metadata={metadata}
           repositoryUrl={project.repository}
-          heroMedia={project.screenshots?.[0]}
+          heroMedia={study.heroMedia}
         />
         <div className="site-container grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
           <CaseStudyContents sections={study.sections} />

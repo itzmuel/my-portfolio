@@ -30,7 +30,6 @@ export function AboutHero() {
             <PersonalMonogram size={112} className="mx-auto" />
             <p className="mt-6 text-xl font-semibold text-white">{portfolioProfile.name}</p>
             <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.18em] text-slate-400">{portfolioProfile.role}</p>
-            <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.18em] text-slate-400">{portfolioProfile.publicLocation?.displayLabel}</p>
           </div>
         </div>
       </div>

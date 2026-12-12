@@ -37,7 +37,7 @@ export function ProjectCard({
       : project.deploymentStatus;
 
   return (
-    <article className="min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-surface-strong">
+    <article id={`project-${project.id}`} tabIndex={-1} className="scroll-mt-24 min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-surface-strong">
       <div className={`relative w-full ${compact ? "h-52" : "h-56"} bg-background`}>
         {project.image ? (
           <Image

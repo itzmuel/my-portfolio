@@ -1,9 +1,9 @@
 import { educationRecords } from "@/data/developer";
-import { professionalExperience } from "@/data/experience";
+import { publicProfessionalExperience } from "@/data/experience";
 import { publicMarketingCampaigns } from "@/data/marketing";
 
 export function MarketingExperience() {
-  const experience = professionalExperience.filter(
+  const experience = publicProfessionalExperience.filter(
     (record) =>
       record.verificationStatus === "verified" &&
       record.publicVisibility === true &&
@@ -27,7 +27,7 @@ export function MarketingExperience() {
           <div className="grid gap-4">
             {experience.map((record) => (
               <article key={record.id} className="min-w-0 rounded-2xl border border-white/10 bg-[#211831]/70 p-[16px] sm:p-[24px]">
-                <p className="break-words text-xs uppercase tracking-[0.16em] text-[#F97316]">{record.organization} Â· {[record.startDate, record.endDate].filter(Boolean).join(" â€“ ")}</p>
+                <p className="break-words text-xs uppercase tracking-[0.16em] text-[#F97316]">{record.organization} · {[record.startDate, record.endDate].filter(Boolean).join(" – ")}</p>
                 <h3 className="mt-3 break-words text-2xl font-semibold text-[#F5F3FF]">{record.role}</h3>
                 {record.summary ? <p className="mt-4 break-words text-sm leading-7 text-[#C8BCE5]">{record.summary}</p> : null}
                 {record.responsibilities?.length ? (
@@ -37,7 +37,7 @@ export function MarketingExperience() {
                 ) : null}
                 {record.associatedCampaignIds?.length ? (
                   <p className="mt-5 text-xs uppercase tracking-[0.12em] text-[#A78BFA]">
-                    Campaigns: {record.associatedCampaignIds.map((id) => publicMarketingCampaigns.find((campaign) => campaign.id === id)?.title ?? id).join(" Â· ")}
+                    Campaigns: {record.associatedCampaignIds.map((id) => publicMarketingCampaigns.find((campaign) => campaign.id === id)?.title ?? id).join(" · ")}
                   </p>
                 ) : null}
               </article>

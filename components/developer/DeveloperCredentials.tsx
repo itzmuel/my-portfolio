@@ -1,5 +1,5 @@
 import { certificationRecords, educationRecords, recognitionRecords } from "@/data/developer";
-import { professionalExperience } from "@/data/experience";
+import { publicProfessionalExperience } from "@/data/experience";
 
 const certificationStatusLabels = {
   "in-progress": "In progress",
@@ -7,9 +7,8 @@ const certificationStatusLabels = {
   expired: "Expired",
 } as const;
 
-const verifiedExperience = professionalExperience.filter(
+const verifiedExperience = publicProfessionalExperience.filter(
   (record) =>
-    record.verificationStatus === "verified" &&
     ["itwize-application-developer", "maxx-connection-brand-strategist"].includes(record.id),
 );
 const verifiedEducation = educationRecords.filter(

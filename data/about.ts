@@ -5,7 +5,6 @@ import type {
 
 export const aboutProfile: AboutProfileContent = {
   eyebrow: "ENGINEERING × STRATEGY",
-  supportingLocationLabel: "Edmonton, Alberta, Canada",
   headline: "Two disciplines. One sharpened edge.",
   introduction:
     "I'm Samuel Onyenwe, a software developer and marketing strategist based in Edmonton, Alberta. I combine technical capabilities with strategic and commercial understanding to build practical digital solutions and meaningful experiences.",

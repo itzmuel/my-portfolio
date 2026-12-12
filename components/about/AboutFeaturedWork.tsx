@@ -1,41 +1,35 @@
 import Link from "next/link";
 import { publicSoftwareProjects } from "@/data/projects";
 import { publicMarketingCampaigns } from "@/data/marketing";
+import { aboutProfile } from "@/data/about";
 
 export function AboutFeaturedWork() {
-  const fixMyCity = publicSoftwareProjects.find((item) => item.id === "fixmycity");
-  const flyingFish = publicMarketingCampaigns.find((item) => item.id === "flying-fish-pool-party");
-  const owCoutureProject = publicSoftwareProjects.find((item) => item.id === "ow-couture");
-  const owCoutureCampaign = publicMarketingCampaigns.find((item) => item.id === "ow-couture");
-
   const work = [
-    fixMyCity
-      ? {
-          id: fixMyCity.id,
-          discipline: "Engineering",
-          title: fixMyCity.name,
-          description: "Demonstrates software development, product thinking and academic recognition.",
-          href: fixMyCity.caseStudyUrl ?? "/developer/projects",
-        }
-      : null,
-    flyingFish
-      ? {
-          id: flyingFish.id,
-          discipline: "Marketing",
-          title: flyingFish.title,
-          description: "Demonstrates experiential marketing and campaign contribution.",
-          href: flyingFish.caseStudyUrl ?? "/marketing#work",
-        }
-      : null,
-    owCoutureProject || owCoutureCampaign
-      ? {
-          id: "ow-couture",
-          discipline: "Multidisciplinary",
-          title: "OW Couture",
-          description: "Demonstrates responsive web development and a digital brand experience.",
-          href: owCoutureProject?.caseStudyUrl ?? owCoutureCampaign?.caseStudyUrl ?? "/developer/projects",
-        }
-      : null,
+    ...aboutProfile.featuredProjectIds.flatMap((id) => {
+      const project = publicSoftwareProjects.find((item) => item.id === id);
+      if (!project) return [];
+      const discipline = id === "ow-couture" ? "Multidisciplinary" : "Engineering";
+      const description = project.summary ?? "Public software project work.";
+      return [{
+        id: project.id,
+        discipline,
+        title: project.name,
+        description,
+        href: project.caseStudyUrl ?? "/developer/projects",
+      }];
+    }),
+    ...aboutProfile.featuredCampaignIds.flatMap((id) => {
+      const campaign = publicMarketingCampaigns.find((item) => item.id === id);
+      if (!campaign) return [];
+      return [{
+        id: campaign.id,
+        discipline: "Marketing",
+        title: campaign.title,
+        description: campaign.summary,
+
+        href: campaign.caseStudyUrl ?? "/marketing#work",
+      }];
+    }),
   ].filter((item): item is { id: string; discipline: string; title: string; description: string; href: string } => Boolean(item));
 
   return (
@@ -49,7 +43,7 @@ export function AboutFeaturedWork() {
                 <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">{item.discipline}</p>
                 <h3 className="mt-4 break-words text-2xl font-semibold text-white">{item.title}</h3>
                 <p className="mt-3 break-words text-sm leading-7 text-slate-300">{item.description}</p>
-                <Link href={item.href} className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-developer-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer">Explore work <span aria-hidden="true" className="ml-2">→</span></Link>
+                <Link href={item.href} aria-label={`Explore ${item.title}`} className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-developer-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer">Explore {item.title} <span aria-hidden="true" className="ml-2">→</span></Link>
               </article>
             ))}
           </div>

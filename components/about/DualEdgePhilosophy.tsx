@@ -6,6 +6,10 @@ export function DualEdgePhilosophy() {
       <div className="site-container grid items-center gap-10 lg:grid-cols-[0.72fr_1.28fr]">
         <div className="mx-auto w-full max-w-[17rem]">
           <DualEdgeMark className="h-auto w-full" />
+          <div className="mt-5 grid grid-cols-2 gap-3 text-center text-xs text-slate-300">
+            <p><span className="block font-semibold text-developer-light">Engineering</span>Technical depth</p>
+            <p><span className="block font-semibold text-marketing-light">Strategy</span>Commercial understanding</p>
+          </div>
         </div>
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-developer-light">My professional philosophy</p>

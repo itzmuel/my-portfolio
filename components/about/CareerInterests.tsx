@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { careerInterestCategories } from "@/data/about";
-import { publicSoftwareProjects } from "@/data/projects";
-import { publicMarketingCampaigns } from "@/data/marketing";
+import { resolvePublicEvidenceMany } from "@/lib/public-evidence";
 
 const categoryIcons: Record<string, string> = {
   "software-engineering": "01",
@@ -28,18 +27,21 @@ export function CareerInterests() {
                   <li key={interest.id} className="border-t border-white/8 pt-4 first:border-0 first:pt-0">
                     <h3 className="break-words text-lg font-semibold text-white">{interest.title}</h3>
                     <p className="mt-2 break-words text-sm leading-6 text-slate-300">{interest.description}</p>
-                    {interest.relatedProjectIds?.length || interest.relatedCampaignIds?.length ? (
+                    {interest.relatedProjectIds?.length || interest.relatedCampaignIds?.length || interest.relatedExperienceIds?.length ? (
                       <div className="mt-3 flex flex-wrap gap-3">
-                        {interest.relatedProjectIds?.map((id) => {
-                          const project = publicSoftwareProjects.find((item) => item.id === id);
-                          if (!project) return null;
-                          return <Link key={id} href={project.caseStudyUrl ?? "/developer/projects"} className="text-xs font-medium text-developer-light underline decoration-white/20 underline-offset-4">{project.name}</Link>;
-                        })}
-                        {interest.relatedCampaignIds?.map((id) => {
-                          const campaign = publicMarketingCampaigns.find((item) => item.id === id);
-                          if (!campaign) return null;
-                          return <Link key={id} href={campaign.caseStudyUrl ?? `/marketing#campaign-${id}`} className="text-xs font-medium text-marketing-light underline decoration-white/20 underline-offset-4">{campaign.title}</Link>;
-                        })}
+                        {resolvePublicEvidenceMany([
+                          ...(interest.relatedProjectIds ?? []),
+                          ...(interest.relatedCampaignIds ?? []),
+                          ...(interest.relatedExperienceIds ?? []),
+                        ]).map((evidence) => (
+                          <Link
+                            key={`${evidence.type}-${evidence.id}`}
+                            href={evidence.destination}
+                            className={`text-xs font-medium underline decoration-white/20 underline-offset-4 ${evidence.type === "campaign" ? "text-marketing-light" : "text-developer-light"}`}
+                          >
+                            {evidence.title}
+                          </Link>
+                        ))}
                       </div>
                     ) : interest.categoryId === "independent-collaboration" ? (
                       <Link href="#contact" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-developer-light">Contact me <span aria-hidden="true" className="ml-2">→</span></Link>

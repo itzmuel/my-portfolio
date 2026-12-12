@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { portfolioProfile } from "@/data/profile";
 import { homepageFeaturedWork } from "@/data/homepage";
+import { PersonalMonogram } from "@/components/brand/PersonalMonogram";
 
 const navigationLinks = [
   {
@@ -69,7 +70,7 @@ export function HomeNavigation() {
           className="rounded-sm text-sm font-semibold tracking-[-0.02em] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer"
           onClick={() => setIsMenuOpen(false)}
         >
-          {portfolioProfile.name}
+          <span className="flex items-center gap-2"><PersonalMonogram size={28} /><span>{portfolioProfile.name}</span></span>
         </Link>
 
         <div className="hidden items-center gap-8 text-sm text-slate-300 md:flex">

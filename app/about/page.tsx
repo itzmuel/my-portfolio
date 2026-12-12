@@ -17,9 +17,9 @@ import { SiteFooter } from "@/components/site-footer";
 import { portfolioProfile } from "@/data/profile";
 
 export const metadata: Metadata = {
-  title: "About Samuel Onyenwe | Software Developer & Marketing Strategist",
+  title: `About ${portfolioProfile.name} | ${portfolioProfile.role}`,
   description:
-    "Learn about Samuel Onyenwe's multidisciplinary background in software development, brand strategy, business automation and digital product development.",
+    `Meet ${portfolioProfile.name}, an ${portfolioProfile.publicLocation?.city}-based software developer and marketing strategist combining technical capabilities, brand strategy and business understanding to create meaningful digital solutions.`,
 };
 
 export default function AboutPage() {

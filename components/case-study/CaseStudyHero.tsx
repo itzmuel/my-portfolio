@@ -18,7 +18,7 @@ export function CaseStudyHero({ study, backHref, backLabel, metadata, repository
     <header className={`relative overflow-hidden border-b ${engineering ? "border-white/10" : "border-white/10"}`}>
       <div className="site-container py-12 sm:py-16 lg:py-20">
         <Link href={backHref} className="inline-flex min-h-11 items-center text-sm text-slate-300 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer">
-          â† {backLabel}
+          ← {backLabel}
         </Link>
         <div className="mt-8 grid items-end gap-8 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="min-w-0">

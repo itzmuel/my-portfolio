@@ -1,22 +1,22 @@
 import { educationRecords } from "@/data/developer";
-import { professionalExperience } from "@/data/experience";
+import { publicProfessionalExperience } from "@/data/experience";
 
 export function MarketingEvidenceStrip() {
   const marketingDegree = educationRecords.find(
     (record) => record.id === "covenant-marketing" && record.verificationStatus === "verified",
   );
-  const maxx = professionalExperience.find(
+  const maxx = publicProfessionalExperience.find(
     (record) => record.id === "maxx-connection-brand-strategist" && record.verificationStatus === "verified",
   );
 
   const evidence = [
     marketingDegree
-      ? { label: "Education", value: `${marketingDegree.qualification} Â· ${marketingDegree.institution}` }
+      ? { label: "Education", value: `${marketingDegree.qualification} · ${marketingDegree.institution}` }
       : null,
     maxx
-      ? { label: "Professional experience", value: `${maxx.role} Â· ${maxx.organization}` }
+      ? { label: "Professional experience", value: `${maxx.role} · ${maxx.organization}` }
       : null,
-    { label: "Perspective", value: "Marketing strategy Â· Digital product development" },
+    { label: "Perspective", value: "Marketing strategy · Digital product development" },
   ].filter((item): item is { label: string; value: string } => Boolean(item));
 
   return (

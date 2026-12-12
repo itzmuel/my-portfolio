@@ -26,8 +26,6 @@ export type VerificationSourceKind = "repository" | "owner" | "deployment";
 
 export interface VerificationSource {
   kind: VerificationSourceKind;
-  sourceKind?: VerificationSourceKind;
-  verificationStatus?: VerificationStatus;
   status: VerificationStatus;
   label: string;
   href?: string;
@@ -230,7 +228,6 @@ export interface CrossDisciplinaryStrength {
 
 export interface AboutProfileContent {
   eyebrow: string;
-  supportingLocationLabel?: string;
   headline: string;
   introduction: string;
   primaryCta: { label: string; href: string };

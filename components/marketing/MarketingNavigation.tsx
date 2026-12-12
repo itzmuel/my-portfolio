@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { PersonalMonogram } from "@/components/brand/PersonalMonogram";
 
 const links = [
   { label: "Home", href: "/" },
@@ -57,7 +58,7 @@ export function MarketingNavigation() {
     >
       <nav className="site-container flex min-h-16 items-center justify-between gap-5" aria-label="Marketing portfolio navigation">
         <Link href="/" className="rounded-sm text-sm font-semibold tracking-[-0.02em] text-[#F5F3FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-marketing-light">
-          Samuel Onyenwe
+          <span className="inline-flex items-center gap-2"><PersonalMonogram size={28} /><span>Samuel Onyenwe</span></span>
           <span className="ml-2 hidden font-mono text-[11px] uppercase tracking-[0.18em] text-[#A78BFA] sm:inline">/ Marketing</span>
         </Link>
         <div className="hidden items-center gap-5 text-sm text-[#C8BCE5] lg:flex">
@@ -79,7 +80,7 @@ export function MarketingNavigation() {
           aria-controls="marketing-mobile-menu"
           onClick={() => setIsOpen((open) => !open)}
         >
-          <span aria-hidden="true" className="text-lg">{isOpen ? "Ã—" : "="}</span>
+          <span aria-hidden="true" className="text-lg">{isOpen ? "×" : "="}</span>
         </button>
       </nav>
       <div ref={menuRef} id="marketing-mobile-menu" hidden={!isOpen} className="border-t border-white/10 bg-marketing-bg lg:hidden">

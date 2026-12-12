@@ -49,6 +49,14 @@ export function resolvePublicCaseStudy(
     return section;
   });
 
+  const resolvedHeroMedia = record.discipline === "Engineering"
+    ? (() => {
+        const project = publicSoftwareProjects.find((item) => item.id === record.sourceId);
+        const screenshot = project?.screenshots?.[0];
+        return screenshot ? { src: screenshot.src, alt: screenshot.alt } : undefined;
+      })()
+    : record.heroMedia;
+
   return {
     id: record.id,
     slug: record.slug,
@@ -58,7 +66,7 @@ export function resolvePublicCaseStudy(
     subtitle: record.subtitle,
     overview: record.overview,
     seoDescription: record.seoDescription,
-    heroMedia: record.heroMedia,
+    heroMedia: resolvedHeroMedia,
     relatedIds: record.relatedIds,
     sections: publicSections,
   };

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { PersonalMonogram } from "@/components/brand/PersonalMonogram";
 
 const links = [
   { label: "Home", href: "/" },
@@ -42,8 +43,9 @@ export function AboutNavigation() {
       }}
     >
       <nav className="site-container flex min-h-16 items-center justify-between gap-5" aria-label="About navigation">
-        <Link ref={brandRef} href="/" className="rounded-sm text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer">
-          Samuel Onyenwe
+        <Link ref={brandRef} href="/" className="flex items-center gap-2 rounded-sm text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer">
+          <PersonalMonogram size={32} />
+          <span>Samuel Onyenwe</span>
         </Link>
         <div className="hidden items-center gap-5 text-sm text-slate-300 lg:flex">
           {links.map((link) => (

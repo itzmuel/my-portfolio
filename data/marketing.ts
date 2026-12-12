@@ -233,20 +233,6 @@ export const marketingCampaigns: readonly MarketingCampaign[] = [
     ],
     verificationNotes: [],
   },
-  {
-    id: "vfd-bank",
-    title: "VFD Bank",
-    brand: "VFD Bank",
-    agency: "Maxx Connection",
-    industry: "Financial services",
-    category: "Financial services marketing",
-    campaignType: "Brand activation",
-    visibility: "unconfirmed",
-    publicationPermission: "unconfirmed",
-    verificationStatus: "needs-owner-confirmation",
-    verificationSources: [],
-    verificationNotes: [],
-  },
 ];
 
 export const featuredCampaignId = "flying-fish-pool-party";

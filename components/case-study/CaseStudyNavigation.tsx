@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { PersonalMonogram } from "@/components/brand/PersonalMonogram";
 
 interface CaseStudyNavigationProps {
   discipline: "Engineering" | "Marketing";
@@ -54,7 +55,7 @@ export function CaseStudyNavigation({ discipline, title }: CaseStudyNavigationPr
     >
       <nav className="site-container flex min-h-16 items-center justify-between gap-5" aria-label={`${discipline} case study navigation`}>
         <Link ref={brandRef} href={engineering ? "/developer" : "/marketing"} className="min-w-0 rounded-sm text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer">
-          <span className="block max-w-[11rem] truncate sm:max-w-none">{title}</span>
+          <span className="flex items-center gap-2"><PersonalMonogram size={28} /><span className="block max-w-[11rem] truncate sm:max-w-none">{title}</span></span>
         </Link>
         <div className="hidden items-center gap-5 text-sm text-slate-300 lg:flex">
           {links.map((link) => (
@@ -73,7 +74,7 @@ export function CaseStudyNavigation({ discipline, title }: CaseStudyNavigationPr
           aria-controls="case-study-mobile-menu"
           onClick={() => setOpen((value) => !value)}
         >
-          <span aria-hidden="true">{open ? "Ã—" : "="}</span>
+          <span aria-hidden="true">{open ? "×" : "="}</span>
         </button>
       </nav>
       <div ref={menuRef} id="case-study-mobile-menu" hidden={!open} className="border-t border-white/10 lg:hidden">

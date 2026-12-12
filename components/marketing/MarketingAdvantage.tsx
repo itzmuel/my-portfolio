@@ -26,8 +26,8 @@ export function MarketingAdvantage() {
           </div>
         </div>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/developer" className="inline-flex min-h-12 items-center rounded-lg border border-[#A78BFA]/35 px-5 text-sm font-semibold text-[#F5F3FF] hover:bg-[#8B5CF6]/12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-marketing-light">View the Developer portfolio <span aria-hidden="true" className="ml-2">â†’</span></Link>
-          <Link href="/about" className="inline-flex min-h-12 items-center rounded-lg px-5 text-sm font-semibold text-[#A78BFA] hover:text-[#F5F3FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-marketing-light">More about my background <span aria-hidden="true" className="ml-2">â†’</span></Link>
+          <Link href="/developer" className="inline-flex min-h-12 items-center rounded-lg border border-[#A78BFA]/35 px-5 text-sm font-semibold text-[#F5F3FF] hover:bg-[#8B5CF6]/12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-marketing-light">View the Developer portfolio <span aria-hidden="true" className="ml-2">→</span></Link>
+          <Link href="/about" className="inline-flex min-h-12 items-center rounded-lg px-5 text-sm font-semibold text-[#A78BFA] hover:text-[#F5F3FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-marketing-light">More about my background <span aria-hidden="true" className="ml-2">→</span></Link>
         </div>
       </div>
     </section>
