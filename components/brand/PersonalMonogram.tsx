@@ -14,9 +14,9 @@ export function PersonalMonogram({ size = 44, className = "" }: PersonalMonogram
       className={className}
     >
       <rect width="64" height="64" rx="14" fill="#06111f" />
-      <path d="M14 18h12l6 9 6-9h12l-10 14 11 14H39l-7-10-7 10H13l11-14z" fill="#f5f3ff" />
-      <circle cx="20" cy="20" r="3" fill="#60a5fa" />
-      <circle cx="44" cy="44" r="3" fill="#a78bfa" />
+      <text x="32" y="43" textAnchor="middle" fill="#f5f3ff" fontFamily="Georgia,serif" fontSize="28" fontWeight="700" letterSpacing="-2">SO</text>
+      <rect x="11" y="50" width="21" height="3" rx="1.5" fill="#60a5fa" />
+      <rect x="32" y="50" width="21" height="3" rx="1.5" fill="#a78bfa" />
     </svg>
   );
 }

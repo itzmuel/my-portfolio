@@ -59,13 +59,20 @@ export interface TechnologyGroup {
   items: readonly string[];
 }
 
+export interface PortfolioLocation {
+  city: string;
+  province: string;
+  country: string;
+  displayLabel: string;
+}
+
 export interface PortfolioProfile {
   name: string;
   role: string;
   professionalIdentity?: readonly string[];
   summary: string;
   email: string;
-  publicLocation?: string;
+  publicLocation?: PortfolioLocation;
   portrait?: { src: string; alt: string };
   links: {
     github: string;
@@ -190,6 +197,24 @@ export interface RecruiterSkillFocus {
   verificationStatus: VerificationStatus;
 }
 
+export interface CareerInterest {
+  id: string;
+  categoryId: string;
+  title: string;
+  description: string;
+  relatedProjectIds?: readonly string[];
+  relatedCampaignIds?: readonly string[];
+  relatedExperienceIds?: readonly string[];
+  publicVisibility: boolean;
+  displayOrder: number;
+}
+
+export interface CareerInterestCategory {
+  id: string;
+  title: string;
+  interests: readonly CareerInterest[];
+}
+
 export interface WorkingPhilosophyPrinciple {
   id: string;
   title: string;
@@ -205,6 +230,7 @@ export interface CrossDisciplinaryStrength {
 
 export interface AboutProfileContent {
   eyebrow: string;
+  supportingLocationLabel?: string;
   headline: string;
   introduction: string;
   primaryCta: { label: string; href: string };

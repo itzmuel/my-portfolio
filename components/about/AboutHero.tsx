@@ -14,8 +14,14 @@ export function AboutHero() {
             {aboutProfile.headline}
           </h1>
           <p className="mt-6 max-w-3xl break-words text-lg leading-8 text-slate-300 sm:text-xl sm:leading-9">{aboutProfile.introduction}</p>
+          {portfolioProfile.publicLocation ? (
+            <p className="mt-4 flex items-center gap-2 text-sm text-slate-400">
+              <span aria-hidden="true">⌖</span>
+              {portfolioProfile.publicLocation.displayLabel}
+            </p>
+          ) : null}
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href={aboutProfile.primaryCta.href} className="site-button min-h-12 max-w-full break-words bg-developer px-5 text-white hover:bg-developer/90">{aboutProfile.primaryCta.label} <span aria-hidden="true" className="ml-2">â†’</span></Link>
+            <Link href={aboutProfile.primaryCta.href} className="site-button min-h-12 max-w-full break-words bg-developer px-5 text-white hover:bg-developer/90">{aboutProfile.primaryCta.label} <span aria-hidden="true" className="ml-2">→</span></Link>
             <Link href={aboutProfile.secondaryCta.href} className="site-button min-h-12 max-w-full break-words border border-white/15 bg-white/[0.03] px-5 text-white hover:bg-white/10">{aboutProfile.secondaryCta.label}</Link>
           </div>
         </div>
@@ -23,7 +29,8 @@ export function AboutHero() {
           <div className="text-center">
             <PersonalMonogram size={112} className="mx-auto" />
             <p className="mt-6 text-xl font-semibold text-white">{portfolioProfile.name}</p>
-            <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">{aboutProfile.supportingLabel}</p>
+            <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.18em] text-slate-400">{portfolioProfile.role}</p>
+            <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.18em] text-slate-400">{portfolioProfile.publicLocation?.displayLabel}</p>
           </div>
         </div>
       </div>

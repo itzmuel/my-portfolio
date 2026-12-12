@@ -10,10 +10,10 @@ export function AboutEvidenceStrip() {
     { label: "Engineering", value: "Mobile, web and business automation" },
     { label: "Strategy", value: "Brand positioning and campaign development" },
     recognition
-      ? { label: "Recognition", value: `${recognition.title} Â· ${recognition.awardingBody}` }
+      ? { label: "Recognition", value: `${recognition.title} · ${recognition.awardingBody}` }
       : null,
     education.length > 0
-      ? { label: "Education", value: education.map((record) => record.qualification).filter(Boolean).join(" Â· ") }
+      ? { label: "Education", value: education.map((record) => record.qualification).filter(Boolean).join(" · ") }
       : null,
   ].filter((item): item is { label: string; value: string } => Boolean(item));
 

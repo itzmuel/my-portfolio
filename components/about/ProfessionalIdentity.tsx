@@ -38,7 +38,7 @@ export function ProfessionalIdentity() {
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">{pillar.number}</p>
               <h3 className="mt-5 break-words text-2xl font-semibold text-white">{pillar.title}</h3>
               <p className="mt-3 break-words text-sm leading-7 text-slate-300">{pillar.description}</p>
-              <Link href={pillar.href} className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-developer-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer">{pillar.label} <span aria-hidden="true" className="ml-2">â†’</span></Link>
+              <Link href={pillar.href} className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-developer-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer">{pillar.label} <span aria-hidden="true" className="ml-2">→</span></Link>
             </article>
           ))}
         </div>

@@ -25,11 +25,11 @@ export function ProfessionalTimeline() {
           {records.map((record) => (
             <article key={record.id} className="grid min-w-0 gap-4 rounded-xl border border-white/10 bg-surface-strong p-4 sm:p-6 md:grid-cols-[10rem_1fr]">
               <p className="font-mono text-[11px] uppercase leading-6 tracking-[0.12em] text-slate-400">
-                {[record.startDate, record.endDate].filter(Boolean).join(" â€“ ")}
+                {[record.startDate, record.endDate].filter(Boolean).join(" – ")}
               </p>
               <div className="min-w-0">
                 <h3 className="break-words text-xl font-semibold text-white">{record.role}</h3>
-                <p className="mt-2 break-words text-sm text-slate-300">{record.organization}{record.employmentType ? ` Â· ${record.employmentType}` : ""}</p>
+                <p className="mt-2 break-words text-sm text-slate-300">{record.organization}{record.employmentType ? ` · ${record.employmentType}` : ""}</p>
                 {record.summary ?                 <p className="mt-4 min-w-0 break-words text-sm leading-7 text-slate-300">{record.summary}</p> : null}
                 {record.responsibilities?.length ? (
                   <ul className="mt-4 flex flex-wrap gap-2">

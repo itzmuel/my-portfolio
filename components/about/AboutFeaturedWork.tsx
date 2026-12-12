@@ -49,7 +49,7 @@ export function AboutFeaturedWork() {
                 <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">{item.discipline}</p>
                 <h3 className="mt-4 break-words text-2xl font-semibold text-white">{item.title}</h3>
                 <p className="mt-3 break-words text-sm leading-7 text-slate-300">{item.description}</p>
-                <Link href={item.href} className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-developer-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer">Explore work <span aria-hidden="true" className="ml-2">â†’</span></Link>
+                <Link href={item.href} className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-developer-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer">Explore work <span aria-hidden="true" className="ml-2">→</span></Link>
               </article>
             ))}
           </div>

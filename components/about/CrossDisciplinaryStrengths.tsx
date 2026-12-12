@@ -12,7 +12,7 @@ export function CrossDisciplinaryStrengths() {
               <h3 className="break-words text-lg font-semibold text-white">{strength.title}</h3>
               <p className="mt-3 break-words text-sm leading-7 text-slate-300">{strength.description}</p>
               {strength.href ? (
-                <Link href={strength.href} className="mt-5 inline-flex min-h-11 items-center text-sm font-semibold text-developer-light">View portfolio <span aria-hidden="true" className="ml-2">â†’</span></Link>
+                <Link href={strength.href} className="mt-5 inline-flex min-h-11 items-center text-sm font-semibold text-developer-light">View portfolio <span aria-hidden="true" className="ml-2">→</span></Link>
               ) : null}
             </article>
           ))}

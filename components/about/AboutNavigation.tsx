@@ -66,7 +66,7 @@ export function AboutNavigation() {
           aria-controls="about-mobile-menu"
           onClick={() => setOpen((value) => !value)}
         >
-          <span aria-hidden="true">{open ? "Ã—" : "="}</span>
+          <span aria-hidden="true">{open ? "×" : "="}</span>
         </button>
       </nav>
       <div ref={menuRef} id="about-mobile-menu" hidden={!open} className="border-t border-white/10 bg-background lg:hidden">
