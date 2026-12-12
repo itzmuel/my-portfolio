@@ -8,7 +8,7 @@ import { resolveRecruiterRoleOptions } from "@/lib/recruiter-profile";
 export const metadata: Metadata = {
   title: "Dual Edge AI | Samuel Onyenwe",
   description:
-    "Explore Samuel Onyenwe's public portfolio evidence, role fit and résumé profiles with the Dual Edge assistant.",
+    "Explore Samuel Onyenwe's public portfolio evidence, career directions and résumé profiles with Dual Edge AI.",
 };
 
 interface AssistantPageProps {

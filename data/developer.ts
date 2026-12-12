@@ -5,8 +5,8 @@ import type {
   RecognitionRecord,
   TechnicalSkillGroup,
 } from "@/types/portfolio";
-import { professionalExperience } from "@/data/experience";
-import { softwareProjects } from "@/data/projects";
+import { professionalExperience } from "./experience.ts";
+import { softwareProjects } from "./projects.ts";
 
 const fixMyCityEvidence = [
   { label: "FixMyCity case study", href: "/developer/fixmycity" },

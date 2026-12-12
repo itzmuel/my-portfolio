@@ -1,10 +1,6 @@
 import "server-only";
 
-import {
-  certificationRecords,
-  educationRecords,
-  recognitionRecords,
-} from "@/data/developer";
+import { publicCertifications, publicEducation, publicRecognition } from "@/lib/public-credentials";
 import { publicCaseStudyDestinations } from "@/data/case-studies";
 import { publicProfessionalExperienceData } from "@/data/experience";
 import { publicMarketingCampaigns } from "@/data/marketing";
@@ -17,9 +13,6 @@ import {
 import { publicSoftwareProjectData } from "@/data/projects";
 import { portfolioProfile } from "@/data/profile";
 import type {
-  RecruiterCertification,
-  RecruiterEducation,
-  RecruiterRecognition,
   RecruiterRoleOption,
 } from "@/types/recruiter";
 import type { PublicEvidenceCollections } from "@/lib/public-evidence-core";
@@ -28,54 +21,6 @@ import {
   resolveRecruiterProfileCore,
 } from "@/lib/recruiter-profile-core";
 import { resolveTypedEvidenceMany } from "@/lib/public-evidence-core";
-
-const publicEducation: readonly RecruiterEducation[] = educationRecords
-  .filter(
-    (record) =>
-      record.verificationStatus === "verified" &&
-      record.verificationSources?.some((source) => source.status === "verified") &&
-      record.institution &&
-      record.qualification,
-  )
-  .flatMap((record) =>
-    record.institution && record.qualification
-      ? [{
-          id: record.id,
-          institution: record.institution,
-          qualification: record.qualification,
-          field: record.field,
-          completed: record.completed,
-        }]
-      : [],
-  );
-
-const publicRecognition: readonly RecruiterRecognition[] = recognitionRecords
-  .filter(
-    (record) =>
-      record.verificationStatus === "verified" &&
-      record.verificationSources?.some((source) => source.status === "verified"),
-  )
-  .map((record) => ({
-    id: record.id,
-    title: record.title,
-    description: record.description,
-    awardingBody: record.awardingBody,
-    year: record.year,
-  }));
-
-const publicCertifications: readonly RecruiterCertification[] = certificationRecords
-  .filter(
-    (record) =>
-      record.publicVisibility &&
-      record.verificationStatus === "verified" &&
-      record.verificationSources?.some((source) => source.status === "verified"),
-  )
-  .map((record) => ({
-    id: record.id,
-    name: record.name,
-    issuer: record.issuer,
-    status: record.status,
-  }));
 
 const collections: PublicEvidenceCollections = {
   projects: publicSoftwareProjectData,

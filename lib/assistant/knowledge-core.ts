@@ -1,14 +1,22 @@
 import type {
+  AssistantCaseStudy,
+  AssistantCertification,
+  AssistantEducation,
   AssistantEvidence,
   AssistantInterest,
   AssistantKnowledge,
+  AssistantPhilosophy,
+  AssistantRecognition,
   AssistantRole,
 } from "@/types/assistant";
 import type {
+  AboutProfileContent,
   CareerInterestCategory,
   PublicEvidenceRecord,
+  PublicSoftwareProject,
   TypedEvidenceReference,
 } from "@/types/portfolio";
+import type { PublicCaseStudyRecord, CaseStudySection } from "@/types/case-study";
 import type { RecruiterProfileData } from "@/lib/recruiter-profile-core";
 import { resolveRecruiterProfileCore } from "../recruiter-profile-core.ts";
 import { resolveTypedEvidenceMany } from "../public-evidence-core.ts";
@@ -20,15 +28,86 @@ export interface AssistantKnowledgeInput {
   };
   profileData: RecruiterProfileData;
   careerInterestCategories: readonly CareerInterestCategory[];
+  about: Pick<AboutProfileContent, "story" | "philosophyHeading" | "philosophy">;
+  publicCaseStudies: readonly PublicCaseStudyRecord[];
 }
 
-function evidenceDetails(record: PublicEvidenceRecord): string[] {
+function caseStudySectionDetails(section: CaseStudySection): string[] {
+  switch (section.type) {
+    case "narrative":
+      return [...section.paragraphs];
+    case "feature-grid":
+      return section.items.map((item) => `${item.title}: ${item.description}`);
+    case "workflow":
+      return section.steps.map((step) => `${step.title}: ${step.description}`);
+    case "architecture":
+      return [
+        section.textAlternative,
+        ...section.groups.map((group) => `${group.title}: ${group.items.join(", ")}`),
+      ];
+    case "gallery":
+      return section.items.flatMap((item) =>
+        item.description ? [`${item.title}: ${item.description}`] : [item.title],
+      );
+    case "metrics":
+      return [section.description];
+    case "contribution":
+      return [`Role: ${section.role}`, section.description, ...section.outcomes];
+    case "recognition":
+      return [`${section.title}: ${section.description}`];
+    case "reflection":
+      return [...section.items];
+  }
+}
+
+function assistantCaseStudies(
+  records: readonly PublicCaseStudyRecord[],
+  destinations: RecruiterProfileData["collections"]["caseStudies"],
+): AssistantCaseStudy[] {
+  return records.flatMap((record) => {
+    const sourceType = record.discipline === "Engineering"
+      ? "project"
+      : record.discipline === "Marketing"
+        ? "campaign"
+        : null;
+    if (!sourceType) return [];
+
+    const destination = destinations.find(
+      (item) => item.type === sourceType && item.sourceId === record.sourceId,
+    )?.destination;
+    if (!destination) return [];
+
+    const sourceKey = `${sourceType}:${record.sourceId}` as const;
+    return [{
+      id: record.id,
+      key: `case-study:${record.id}` as const,
+      sourceKey,
+      title: record.title,
+      subtitle: record.subtitle,
+      summary: record.overview,
+      destination,
+      details: record.sections.flatMap((section) =>
+        caseStudySectionDetails(section).map((detail) => `${section.heading}: ${detail}`),
+      ),
+    }];
+  });
+}
+
+function evidenceDetails(
+  record: PublicEvidenceRecord,
+  project: PublicSoftwareProject | undefined,
+  caseStudyDetails: readonly string[],
+): string[] {
   const details = [
-    ...(record.technologies ?? []),
-    ...(record.contributions ?? []),
+    ...(record.technologies ?? []).map((technology) => `Technology: ${technology}`),
+    ...(record.contributions ?? []).map((contribution) => `Contribution: ${contribution}`),
+    ...(record.projectType ? [`Project type: ${record.projectType}`] : []),
+    ...(record.lifecycleStatus ? [`Lifecycle status: ${record.lifecycleStatus}`] : []),
+    ...(project?.deploymentStatus ? [`Deployment status: ${project.deploymentStatus}`] : []),
     ...(record.type === "experience"
       ? [record.employmentRole, record.organization, record.period]
       : []),
+    ...caseStudyDetails,
   ].filter((item): item is string => Boolean(item?.trim()));
 
   if (record.campaignOutcome) {
@@ -42,8 +121,17 @@ function evidenceDetails(record: PublicEvidenceRecord): string[] {
   return [...new Set(details)];
 }
 
-function knowledgeEvidence(record: PublicEvidenceRecord): AssistantEvidence {
+function knowledgeEvidence(
+  record: PublicEvidenceRecord,
+  projects: readonly PublicSoftwareProject[],
+  caseStudies: readonly AssistantCaseStudy[],
+): AssistantEvidence {
   const reference = { type: record.type, id: record.id } as const;
+  const project = record.type === "project"
+    ? projects.find((item) => item.id === record.id)
+    : undefined;
+  const projectCaseStudy = caseStudies.find((item) => item.sourceKey === `${record.type}:${record.id}`);
+  const details = evidenceDetails(record, project, projectCaseStudy?.details ?? []);
   return {
     reference,
     key: `${record.type}:${record.id}`,
@@ -51,12 +139,16 @@ function knowledgeEvidence(record: PublicEvidenceRecord): AssistantEvidence {
     summary: record.summary,
     destination: record.destination,
     category: record.category,
-    details: evidenceDetails(record),
+    projectType: record.projectType,
+    lifecycleStatus: record.lifecycleStatus,
+    deploymentStatus: project?.deploymentStatus,
+    details,
     terms: [
       record.title,
       record.category ?? "",
       ...(record.technologies ?? []),
       ...(record.type === "experience" ? [record.organization ?? "", record.employmentRole ?? ""] : []),
+      ...details,
     ],
   };
 }
@@ -116,27 +208,174 @@ function assistantInterests(
     );
 }
 
+function assistantEducation(profile: RecruiterProfileData): AssistantEducation[] {
+  return profile.education.map((item) => ({
+    id: item.id,
+    key: `education:${item.id}`,
+    institution: item.institution,
+    qualification: item.qualification,
+    field: item.field,
+    completed: item.completed,
+  }));
+}
+
+function assistantRecognition(profile: RecruiterProfileData): AssistantRecognition[] {
+  return profile.recognition.map((item) => ({
+    id: item.id,
+    key: `recognition:${item.id}`,
+    title: item.title,
+    description: item.description,
+    awardingBody: item.awardingBody,
+    year: item.year,
+  }));
+}
+
+function assistantCertifications(profile: RecruiterProfileData): AssistantCertification[] {
+  return profile.certifications.map((item) => ({
+    id: item.id,
+    key: `certification:${item.id}`,
+    name: item.name,
+    issuer: item.issuer,
+    status: item.status,
+  }));
+}
+
+function assistantPhilosophy(about: AssistantKnowledgeInput["about"]): AssistantPhilosophy {
+  return {
+    story: {
+      heading: about.story.heading,
+      paragraphs: [...about.story.paragraphs],
+    },
+    heading: about.philosophyHeading,
+    principles: about.philosophy.map(({ id, title, description }) => ({ id, title, description })),
+  };
+}
+
 export function buildAssistantKnowledge(input: AssistantKnowledgeInput): AssistantKnowledge {
   const { profileData } = input;
+  const caseStudies = assistantCaseStudies(input.publicCaseStudies, profileData.collections.caseStudies);
   const allReferences: TypedEvidenceReference[] = [
     ...profileData.collections.projects.map((item) => ({ type: "project" as const, id: item.id })),
     ...profileData.collections.campaigns.map((item) => ({ type: "campaign" as const, id: item.id })),
     ...profileData.collections.experience.map((item) => ({ type: "experience" as const, id: item.id })),
   ];
-  const evidence = resolveTypedEvidenceMany(allReferences, profileData.collections).map(knowledgeEvidence);
+  const evidence = resolveTypedEvidenceMany(allReferences, profileData.collections)
+    .map((record) => knowledgeEvidence(record, profileData.collections.projects, caseStudies));
   const roles = profileData.roles
     .filter((role) => role.publicVisibility)
     .flatMap((role) => {
       const item = assistantRole(role.id, profileData, evidence);
       return item ? [item] : [];
     });
+  const interests = assistantInterests(input.careerInterestCategories, profileData.collections);
+  const education = assistantEducation(profileData);
+  const recognition = assistantRecognition(profileData);
+  const certifications = assistantCertifications(profileData);
+  const philosophy = assistantPhilosophy(input.about);
+  const additionalEvidence: AssistantEvidence[] = [
+    {
+      reference: { type: "identity", id: "professional" },
+      key: "identity:professional",
+      title: input.identity.name,
+      summary: input.identity.summary,
+      destination: "/about#identity",
+      category: "Professional identity",
+      details: [input.identity.professionalTitle],
+      terms: [input.identity.name, input.identity.professionalTitle],
+    },
+    ...education.map((item): AssistantEvidence => ({
+      reference: { type: "education", id: item.id },
+      key: item.key,
+      title: item.qualification,
+      summary: [item.qualification, item.field, item.institution].filter(Boolean).join(" — "),
+      destination: "/about#education",
+      category: "Education",
+      details: item.completed === undefined ? [] : [item.completed ? "Completed" : "Not completed"],
+      terms: [item.qualification, item.institution, item.field ?? ""],
+    })),
+    ...recognition.map((item): AssistantEvidence => ({
+      reference: { type: "recognition", id: item.id },
+      key: item.key,
+      title: item.title,
+      summary: item.description ?? item.title,
+      destination: "/about#education",
+      category: "Recognition",
+      details: [item.awardingBody, item.year].filter((value): value is string => Boolean(value)),
+      terms: [item.title, item.awardingBody ?? ""],
+    })),
+    ...certifications.map((item): AssistantEvidence => ({
+      reference: { type: "certification", id: item.id },
+      key: item.key,
+      title: item.name,
+      summary: `${item.name}, ${item.issuer} — ${item.status === "in-progress" ? "In progress" : item.status}`,
+      destination: "/developer#credentials",
+      category: "Certification",
+      details: [`Status: ${item.status}`],
+      terms: [item.name, item.issuer, item.status],
+    })),
+    {
+      reference: { type: "philosophy", id: "dual-edge" },
+      key: "philosophy:dual-edge",
+      title: "The Dual Edge",
+      summary: "Engineering and strategy: depth in both disciplines and strength in their combination.",
+      destination: "/about#philosophy",
+      category: "Professional philosophy",
+      details: philosophy.principles.map((item) => `${item.title}: ${item.description}`),
+      terms: ["dual edge", "philosophy", "engineering", "strategy", "sword"],
+    },
+    {
+      reference: { type: "story", id: "professional" },
+      key: "story:professional",
+      title: philosophy.story.heading,
+      summary: philosophy.story.paragraphs.join(" "),
+      destination: "/about#story",
+      category: "Professional story",
+      details: [],
+      terms: ["story", "background", "journey", "career"],
+    },
+    ...caseStudies.map((item): AssistantEvidence => ({
+      reference: { type: "case-study", id: item.id },
+      key: item.key,
+      title: item.title,
+      summary: item.summary,
+      destination: item.destination,
+      category: "Published case study",
+      details: item.details,
+      terms: [item.title, item.subtitle, item.sourceKey],
+    })),
+    ...interests.map((item): AssistantEvidence => ({
+      reference: { type: "career-interest", id: item.id },
+      key: `career-interest:${item.id}`,
+      title: item.title,
+      summary: item.description,
+      destination: "/about#opportunities",
+      category: item.category,
+      details: [],
+      terms: [item.title, item.category, "career interests"],
+    })),
+    ...roles.map((item): AssistantEvidence => ({
+      reference: { type: "recruiter-profile", id: item.id },
+      key: `recruiter-profile:${item.id}`,
+      title: item.title,
+      summary: item.summary,
+      destination: `/recruiter?role=${encodeURIComponent(item.id)}`,
+      category: "Recruiter profile",
+      details: item.capabilities,
+      terms: [item.title, item.discipline],
+    })),
+  ];
 
   return {
     name: input.identity.name,
     identity: input.identity.professionalTitle,
     summary: input.identity.summary,
     roles,
-    evidence,
-    interests: assistantInterests(input.careerInterestCategories, profileData.collections),
+    evidence: [...evidence, ...additionalEvidence],
+    interests,
+    education,
+    recognition,
+    certifications,
+    caseStudies,
+    philosophy,
   };
 }

@@ -1,19 +1,17 @@
 import "server-only";
 
-import { getAssistantConfiguration } from "@/lib/assistant/config";
-import { reserveAssistantBudget } from "@/lib/assistant/limits";
+import { ASSISTANT_MODELS, getAssistantConfiguration } from "@/lib/assistant/config";
+import { recordAssistantUsage, reserveAssistantBudget } from "@/lib/assistant/limits";
 import { assistantKnowledge } from "@/lib/assistant/knowledge";
 import {
   isPublicRoleId,
   parseAssistantRequest,
-  retrieveAssistantContext,
-  getAssistantInstructions,
-  buildAssistantProviderInput,
-  createAssistantActions,
-  parseAssistantProviderOutput,
   ASSISTANT_LIMITS,
+  ASSISTANT_OUTPUT_TOKENS,
 } from "@/lib/assistant/core";
 import { openAIAssistantProvider } from "@/lib/assistant/provider";
+import { executeAssistantRequest, prepareAssistantRequest } from "@/lib/assistant/service";
+import { getEligibleStaticResumeVariants } from "@/lib/resume-variants";
 
 export const runtime = "nodejs";
 
@@ -74,13 +72,13 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "Send a JSON request." }, 415);
   }
   const declaredLength = Number(request.headers.get("content-length") ?? 0);
-  if (declaredLength > 24_000) {
+  if (declaredLength > ASSISTANT_LIMITS.requestBytes) {
     return jsonResponse({ error: "The request is too large." }, 413);
   }
 
   let bodyRead: Awaited<ReturnType<typeof readLimitedBody>>;
   try {
-    bodyRead = await readLimitedBody(request, 24_000);
+    bodyRead = await readLimitedBody(request, ASSISTANT_LIMITS.requestBytes);
   } catch {
     return jsonResponse({ error: "The request body could not be read." }, 400);
   }
@@ -101,20 +99,20 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "The assistant request is invalid or exceeds its limits." }, 400);
   }
 
-  let context;
+  let prepared;
   try {
-    context = retrieveAssistantContext(assistantKnowledge, parsedRequest);
-  } catch {
-    return jsonResponse({ error: "The selected public profile is unavailable." }, 400);
+    prepared = prepareAssistantRequest(parsedRequest, assistantKnowledge, getEligibleStaticResumeVariants);
+  } catch (error) {
+    console.error("Dual Edge assistant preparation failed.", error instanceof Error ? error.name : "UnknownError");
+    return jsonResponse({ error: "The public portfolio context could not be prepared." }, 500);
   }
-  const actions = createAssistantActions(context.role);
-  const input = buildAssistantProviderInput(
-    parsedRequest.messages,
-    context.promptContext,
-    parsedRequest.jobDescription,
-  );
-  const instructions = getAssistantInstructions(parsedRequest.mode, context.role);
-  const budget = reserveAssistantBudget(input.length + instructions.length);
+  const prices = ASSISTANT_MODELS[configuration.model];
+  const inputBytes = new TextEncoder().encode(prepared.input + prepared.instructions).length;
+  const budget = reserveAssistantBudget(inputBytes, Date.now(), {
+    outputTokens: ASSISTANT_OUTPUT_TOKENS[parsedRequest.mode],
+    inputPrice: prices.inputPrice,
+    outputPrice: prices.outputPrice,
+  });
   if (!budget.allowed) {
     return jsonResponse(
       { error: "The local assistant request budget has been reached. Try again later." },
@@ -124,12 +122,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const output = await openAIAssistantProvider.generate({
-      model: configuration.model,
-      instructions,
-      input,
-    });
-    const reply = parseAssistantProviderOutput(output, context.evidence, actions);
+    const reply = await executeAssistantRequest(prepared, openAIAssistantProvider, configuration.model, request.signal, recordAssistantUsage);
     if (reply.answer.length > ASSISTANT_LIMITS.responseCharacters) {
       return jsonResponse({ error: "The assistant response exceeded its limit." }, 502);
     }

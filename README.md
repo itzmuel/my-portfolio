@@ -48,12 +48,16 @@ The assistant is disabled unless explicitly enabled. To test it locally:
 
 1. Copy `.env.example` to `.env.local`.
 2. Set `ASSISTANT_ENABLED=true` and add your own `OPENAI_API_KEY`.
-3. Keep `OPENAI_MODEL=gpt-6.1-terra` (the only allowlisted model; [current model documentation](https://developers.openai.com/api/docs/models/gpt-6.1-terra) confirms Responses API and structured-output support).
+3. Keep `OPENAI_MODEL=gpt-6.1-terra`, or explicitly select the server-allowlisted `gpt-6.1-sol`. Both support the Responses API and structured outputs. According to the [Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) and [Sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol) model documentation, standard text input/output prices per million tokens are respectively $1/$5 and $2/$10; Sol therefore has twice the assumed token cost. Model availability and pricing can change.
 4. Restart `npm run dev` and open `/assistant`.
 
-The OpenAI SDK runs only on the server. Requests use the Responses API with strict structured output, `store: false`, a 20-second timeout, no automatic retries or tools, at most eight short messages, a 2,500-character job description and a 450-token response ceiling. Local development has per-process request, concurrency, daily input and estimated-spend limits (approximately USD $0.40/day at the allowlisted model's documented rates). No user messages or model responses are logged or persisted by this application. OpenAI API data handling is subject to OpenAI's current API policies; `store: false` disables response storage but is not a promise of zero provider-side retention.
+The OpenAI SDK runs only on the server. Requests use the Responses API with strict structured output, `store: false`, a 20-second timeout, no automatic retries or tools, at most eight short messages, a 10,000-character job description and mode-specific output ceilings of 600–1,500 tokens. The job description is sent only in job-description mode; older job-analysis turns are excluded from later request history. The development budget reserves conservatively using UTF-8 bytes as an upper-bound token estimate and the selected model's assumed prices, and records provider token totals in process memory without prompts. Per-process request, concurrency, daily input and estimated-spend limits default to USD $0.40/day. This estimate is **not a hard spending cap**; provider billing and usage may differ. No user messages or model responses are logged or persisted by this application. OpenAI API data handling is subject to OpenAI's current API policies; `store: false` disables response storage but is not a promise of zero provider-side retention.
 
-The assistant endpoint is deliberately disabled in production, even when `ASSISTANT_ENABLED=true`. Its development budgets are in-memory and cannot enforce global limits across server instances or restarts. Do not enable public production access until a durable shared rate limiter, concurrency guard and hard daily spend control are implemented and configured. No API key or private project data belongs in client code. `server-only` prevents runtime imports into client bundles; it does not make repository source private, so all source data must remain safe for a public GitHub repository.
+Development limits can be adjusted with `ASSISTANT_REQUESTS_PER_MINUTE`, `ASSISTANT_REQUESTS_PER_DAY`, `ASSISTANT_INPUT_BYTES_PER_DAY`, `ASSISTANT_CONCURRENT_REQUESTS`, and `ASSISTANT_ESTIMATED_USD_PER_DAY`. Optional `ASSISTANT_INPUT_USD_PER_MILLION` and `ASSISTANT_OUTPUT_USD_PER_MILLION` raise the pricing assumptions; estimates never use less than the configured model's documented baseline. Values must be positive, with whole numbers for request, byte and concurrency limits.
+
+The assistant endpoint is deliberately disabled in production, even when `ASSISTANT_ENABLED=true`. Its development budgets are in-memory and cannot enforce global limits across server instances or restarts. Do not enable public production access until durable shared per-client rate limiting, global request and concurrency limits, atomic spending reservations, daily spending controls and an emergency disable switch are implemented and operational. The development endpoint does not trust forwarded IP headers and has no per-client limiter. No API key or private project data belongs in client code. `server-only` prevents runtime imports into client bundles; it does not make repository source private, so all source data must remain safe for a public GitHub repository.
+
+Job analysis describes whether information is documented in the portfolio, not candidate competence or hiring suitability. Requirement quotations and evidence identifiers are validated; lexical checks are not a guarantee of factual correctness. Visitors should review cited sources. Cancelling an in-flight request prevents the site from displaying a late response but does not guarantee that the provider incurred no charges.
 
 Live provider checks are opt-in and incur API usage. Start the enabled local server, set `ASSISTANT_LIVE_EVALUATION=true` in `.env.local`, then run:
 
@@ -61,7 +65,7 @@ Live provider checks are opt-in and incur API usage. Start the enabled local ser
 npm run evaluate:assistant
 ```
 
-The test suite uses a mocked provider and never requires a key or sends live requests.
+The evaluation runner uses a conservative per-request reservation, accepts an optional `ASSISTANT_EVALUATION_MAX_ESTIMATED_USD` (maximum $0.40), stops before its estimated budget is exceeded, and may therefore run only a subset of its scenarios. It targets only localhost. The test suite uses a mocked provider and never requires a key or sends live requests.
 
 ## Résumé rendering note
 

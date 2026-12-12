@@ -1,12 +1,8 @@
 import "server-only";
 
-import { careerInterestCategories } from "@/data/about";
-import {
-  certificationRecords,
-  educationRecords,
-  recognitionRecords,
-} from "@/data/developer";
-import { publicCaseStudyDestinations } from "@/data/case-studies";
+import { aboutProfile, careerInterestCategories } from "@/data/about";
+import { publicCertifications, publicEducation, publicRecognition } from "@/lib/public-credentials";
+import { publicCaseStudyDestinations, resolvePublicCaseStudy } from "@/data/case-studies";
 import { publicProfessionalExperienceData } from "@/data/experience";
 import { publicMarketingCampaigns } from "@/data/marketing";
 import {
@@ -28,52 +24,18 @@ const publicCollections: PublicEvidenceCollections = {
   caseStudies: publicCaseStudyDestinations,
 };
 
-const publicRecruiterEducation = educationRecords
-  .filter(
-    (record) =>
-      record.verificationStatus === "verified" &&
-      record.verificationSources?.some((source) => source.status === "verified") &&
-      record.institution &&
-      record.qualification,
-  )
-  .flatMap((record) =>
-    record.institution && record.qualification
-      ? [{
-          id: record.id,
-          institution: record.institution,
-          qualification: record.qualification,
-          field: record.field,
-          completed: record.completed,
-        }]
-      : [],
-  );
-const publicRecruiterRecognition = recognitionRecords
-  .filter(
-    (record) =>
-      record.verificationStatus === "verified" &&
-      record.verificationSources?.some((source) => source.status === "verified"),
-  )
-  .map((record) => ({
-    id: record.id,
-    title: record.title,
-    description: record.description,
-    awardingBody: record.awardingBody,
-    year: record.year,
-  }));
-const publicRecruiterCertifications = certificationRecords
-  .filter(
-    (record) =>
-      record.publicVisibility &&
-      record.verificationStatus === "verified" &&
-      record.verificationSources?.some((source) => source.status === "verified"),
-  )
-  .map((record) => ({
-    id: record.id,
-    name: record.name,
-    issuer: record.issuer,
-    status: record.status,
-  }));
+const publicCaseStudies = publicCaseStudyDestinations.flatMap((destination) => {
+  const discipline = destination.type === "project"
+    ? "Engineering"
+    : destination.type === "campaign"
+      ? "Marketing"
+      : null;
+  if (!discipline) return [];
 
+  const slug = destination.destination.slice(destination.destination.lastIndexOf("/") + 1);
+  const record = resolvePublicCaseStudy(slug, discipline);
+  return record ? [record] : [];
+});
 const profileData: RecruiterProfileData = {
   identity: {
     name: portfolioProfile.name,
@@ -89,9 +51,9 @@ const profileData: RecruiterProfileData = {
   requirements: recruiterRequirements,
   collections: publicCollections,
   experience: publicProfessionalExperienceData,
-  education: publicRecruiterEducation,
-  recognition: publicRecruiterRecognition,
-  certifications: publicRecruiterCertifications,
+  education: publicEducation,
+  recognition: publicRecognition,
+  certifications: publicCertifications,
 };
 
 export const assistantKnowledge = buildAssistantKnowledge({
@@ -102,4 +64,6 @@ export const assistantKnowledge = buildAssistantKnowledge({
   },
   profileData,
   careerInterestCategories,
+  about: aboutProfile,
+  publicCaseStudies,
 });

@@ -1,4 +1,9 @@
-import type { EvidenceReferenceType, TypedEvidenceReference } from "./portfolio";
+import type {
+  CertificationStatus,
+  EvidenceReferenceType,
+  ProjectLifecycleStatus,
+  ProjectType,
+} from "./portfolio";
 import type { RecruiterRoleId } from "./recruiter";
 
 export type AssistantMode =
@@ -12,13 +17,20 @@ export interface AssistantMessage {
   content: string;
 }
 
+export type AssistantEvidenceType = EvidenceReferenceType | "identity" | "education" |
+  "recognition" | "certification" | "philosophy" | "story" |
+  "career-interest" | "case-study" | "recruiter-profile";
+
 export interface AssistantEvidence {
-  reference: TypedEvidenceReference;
-  key: `${EvidenceReferenceType}:${string}`;
+  reference: { type: AssistantEvidenceType; id: string };
+  key: `${AssistantEvidenceType}:${string}`;
   title: string;
   summary: string;
   destination: string;
   category?: string;
+  projectType?: ProjectType;
+  lifecycleStatus?: ProjectLifecycleStatus;
+  deploymentStatus?: "deployed" | "not-deployed";
   details: readonly string[];
   terms: readonly string[];
 }
@@ -41,6 +53,49 @@ export interface AssistantInterest {
   evidenceIds: readonly string[];
 }
 
+export interface AssistantEducation {
+  id: string;
+  key: `education:${string}`;
+  institution: string;
+  qualification: string;
+  field?: string;
+  completed?: boolean;
+}
+
+export interface AssistantRecognition {
+  id: string;
+  key: `recognition:${string}`;
+  title: string;
+  description?: string;
+  awardingBody?: string;
+  year?: string;
+}
+
+export interface AssistantCertification {
+  id: string;
+  key: `certification:${string}`;
+  name: string;
+  issuer: string;
+  status: CertificationStatus;
+}
+
+export interface AssistantCaseStudy {
+  id: string;
+  key: `case-study:${string}`;
+  sourceKey: `${"project" | "campaign"}:${string}`;
+  title: string;
+  subtitle: string;
+  summary: string;
+  destination: string;
+  details: readonly string[];
+}
+
+export interface AssistantPhilosophy {
+  story: { heading: string; paragraphs: readonly string[] };
+  heading: string;
+  principles: readonly { id: string; title: string; description: string }[];
+}
+
 export interface AssistantKnowledge {
   name: string;
   identity: string;
@@ -48,30 +103,54 @@ export interface AssistantKnowledge {
   roles: readonly AssistantRole[];
   evidence: readonly AssistantEvidence[];
   interests: readonly AssistantInterest[];
+  education: readonly AssistantEducation[];
+  recognition: readonly AssistantRecognition[];
+  certifications: readonly AssistantCertification[];
+  caseStudies: readonly AssistantCaseStudy[];
+  philosophy: AssistantPhilosophy;
 }
 
 export interface AssistantAction {
   id: string;
   label: string;
   href: string;
+  type?: "evidence" | "profile" | "resume-preview" | "resume-download" | "resume-library" | "static-resume" | "contact";
+  roleId?: RecruiterRoleId;
+  evidenceId?: string;
 }
 
 export interface AssistantCitation {
   id: string;
-  type: EvidenceReferenceType;
+  type: AssistantEvidenceType;
   title: string;
   href: string;
+  summary?: string;
+  technologies?: readonly string[];
+  projectType?: ProjectType;
+  lifecycleStatus?: ProjectLifecycleStatus;
 }
 
 export interface AssistantReply {
   answer: string;
   citations: readonly AssistantCitation[];
   actions: readonly AssistantAction[];
+  jobAnalysis?: {
+    requirements: readonly {
+      id: string;
+      text: string;
+      category: string;
+      status: "documented" | "related" | "not-established";
+      explanation: string;
+      evidence: readonly AssistantCitation[];
+    }[];
+  };
 }
 
 export interface AssistantRequest {
   mode: AssistantMode;
   roleId: RecruiterRoleId;
   jobDescription: string;
+  jobTitle?: string;
+  responseLanguage?: "auto" | "en" | "fr" | "es" | "de";
   messages: readonly AssistantMessage[];
 }

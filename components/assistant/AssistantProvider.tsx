@@ -20,11 +20,30 @@ import type {
   AssistantMode,
 } from "@/types/assistant";
 import type { RecruiterRoleOption } from "@/types/recruiter";
-import { isAssistantMode } from "@/lib/assistant/core";
+import { PersonalMonogram } from "@/components/brand/PersonalMonogram";
+import { ASSISTANT_LIMITS, isAssistantMode } from "@/lib/assistant/core";
+import {
+  ASSISTANT_JOB_DESCRIPTION_CHARACTER_LIMIT,
+  budgetAssistantHistory,
+} from "@/lib/assistant/history";
+import { getAssistantSuggestedQuestion } from "@/lib/assistant/prompts";
 
-interface AssistantTurn extends AssistantMessage {
+export interface AssistantJobRequirement {
+  id: string;
+  text: string;
+  category: string;
+  status: "documented" | "related" | "not-established";
+  explanation: string;
+  evidence: readonly AssistantCitation[];
+}
+
+type AssistantResponseLanguage = "auto" | "en" | "fr" | "es" | "de";
+
+export interface AssistantTurn extends AssistantMessage {
+  requestMode: AssistantMode;
   citations: readonly AssistantCitation[];
   actions: readonly AssistantAction[];
+  jobAnalysis?: readonly AssistantJobRequirement[];
 }
 
 interface AssistantContextValue {
@@ -32,12 +51,23 @@ interface AssistantContextValue {
   mode: AssistantMode;
   roleId: string;
   jobDescription: string;
+  jobTitle: string;
+  responseLanguage: AssistantResponseLanguage;
+  draft: string;
   turns: readonly AssistantTurn[];
   pending: boolean;
+  error: string | null;
+  retryQuestion: string | null;
   setMode: (mode: AssistantMode) => void;
   setRoleId: (roleId: string) => void;
   setJobDescription: (text: string) => void;
-  send: (text: string) => Promise<void>;
+  setJobTitle: (text: string) => void;
+  setResponseLanguage: (language: AssistantResponseLanguage) => void;
+  setDraft: (text: string) => void;
+  send: (text: string, clearDraft?: boolean) => Promise<void>;
+  cancel: () => void;
+  clearConversation: () => void;
+  retry: () => void;
 }
 
 const AssistantContext = createContext<AssistantContextValue | null>(null);
@@ -46,7 +76,76 @@ function isInternalHref(href: unknown): href is string {
   return typeof href === "string" && href.startsWith("/") && !href.startsWith("//");
 }
 
-function readReply(value: unknown): Pick<AssistantTurn, "content" | "citations" | "actions"> {
+const citationTypes = new Set([
+  "project",
+  "campaign",
+  "experience",
+  "identity",
+  "education",
+  "recognition",
+  "certification",
+  "philosophy",
+  "story",
+  "career-interest",
+  "case-study",
+  "recruiter-profile",
+]);
+
+function isCitation(value: unknown): value is AssistantCitation {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === "string" &&
+    typeof value.type === "string" &&
+    citationTypes.has(value.type) &&
+    typeof value.title === "string" &&
+    typeof value.href === "string" &&
+    (value.summary === undefined || typeof value.summary === "string") &&
+    (value.technologies === undefined || (Array.isArray(value.technologies) && value.technologies.every((item: unknown) => typeof item === "string"))) &&
+    (value.projectType === undefined || (typeof value.projectType === "string" && ["personal", "academic", "capstone", "client", "professional"].includes(value.projectType))) &&
+    (value.lifecycleStatus === undefined || (typeof value.lifecycleStatus === "string" && ["completed", "in-progress", "prototype", "concept", "planned", "paused"].includes(value.lifecycleStatus))) &&
+    (/^https?:\/\//i.test(value.href) || isInternalHref(value.href))
+  );
+}
+
+function readJobAnalysis(value: unknown): readonly AssistantJobRequirement[] | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value) || !Array.isArray(value.requirements) || value.requirements.length > 20) {
+    throw new Error("The assistant returned an invalid job analysis.");
+  }
+  const requirements = value.requirements.map((requirement): AssistantJobRequirement => {
+    if (
+      !isRecord(requirement) ||
+      typeof requirement.id !== "string" ||
+      !requirement.id.trim() ||
+      requirement.id.length > 120 ||
+      typeof requirement.text !== "string" ||
+      requirement.text.length > 500 ||
+      typeof requirement.category !== "string" ||
+      requirement.category.length > 120 ||
+      (requirement.status !== "documented" && requirement.status !== "related" && requirement.status !== "not-established") ||
+      typeof requirement.explanation !== "string" ||
+      requirement.explanation.length > 1_200 ||
+      !Array.isArray(requirement.evidence) ||
+      requirement.evidence.length > ASSISTANT_LIMITS.citations ||
+      !requirement.evidence.every(isCitation)
+    ) {
+      throw new Error("The assistant returned an invalid job analysis requirement.");
+    }
+    return {
+      id: requirement.id,
+      text: requirement.text,
+      category: requirement.category,
+      status: requirement.status,
+      explanation: requirement.explanation,
+      evidence: requirement.evidence,
+    };
+  });
+  return requirements;
+}
+
+function readReply(
+  value: unknown,
+): Pick<AssistantTurn, "content" | "citations" | "actions" | "jobAnalysis"> {
   if (!isRecord(value)) {
     throw new Error("The assistant returned an invalid response.");
   }
@@ -57,20 +156,14 @@ function readReply(value: unknown): Pick<AssistantTurn, "content" | "citations" 
   ) {
     throw new Error("The assistant returned an invalid response.");
   }
-  const citations = value.citations.filter(
-    (item): item is AssistantCitation =>
-      Boolean(item) &&
-      typeof item === "object" &&
-      "id" in item &&
-      typeof item.id === "string" &&
-      "type" in item &&
-      (item.type === "project" || item.type === "campaign" || item.type === "experience") &&
-      "title" in item &&
-      typeof item.title === "string" &&
-      "href" in item &&
-      typeof item.href === "string" &&
-      (/^https?:\/\//i.test(item.href) || isInternalHref(item.href)),
-  );
+  if (
+    value.answer.length > ASSISTANT_LIMITS.responseCharacters ||
+    value.citations.length > ASSISTANT_LIMITS.citations ||
+    value.actions.length > ASSISTANT_LIMITS.actions
+  ) {
+    throw new Error("The assistant returned a response that exceeded its limits.");
+  }
+  const citations = value.citations.filter(isCitation);
   const actions = value.actions.filter(
     (item): item is AssistantAction =>
       Boolean(item) &&
@@ -80,12 +173,17 @@ function readReply(value: unknown): Pick<AssistantTurn, "content" | "citations" 
       "label" in item &&
       typeof item.label === "string" &&
       "href" in item &&
-      isInternalHref(item.href),
+      (isInternalHref(item.href) || /^https:\/\//i.test(item.href)),
   );
   if (citations.length !== value.citations.length || actions.length !== value.actions.length) {
     throw new Error("The assistant returned an invalid reference.");
   }
-  return { content: value.answer, citations, actions };
+  return {
+    content: value.answer,
+    citations,
+    actions,
+    jobAnalysis: readJobAnalysis(value.jobAnalysis),
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -99,6 +197,11 @@ export function useAssistant() {
 }
 
 function AssistantLinks({ turn }: { turn: AssistantTurn }) {
+  const resumeActions = turn.actions.filter((action) =>
+    action.type === "resume-preview" || action.type === "resume-download" || action.type === "static-resume",
+  );
+  const otherActions = turn.actions.filter((action) => !resumeActions.includes(action));
+  const roles = [...new Set(resumeActions.map((action) => action.roleId).filter(Boolean))];
   return (
     <>
       {turn.citations.length ? (
@@ -116,16 +219,31 @@ function AssistantLinks({ turn }: { turn: AssistantTurn }) {
           ))}
         </div>
       ) : null}
-      {turn.actions.length ? (
+      {roles.map((roleId) => (
+        <section key={roleId} className="mt-3 rounded-xl border border-developer/25 bg-developer/5 p-3" aria-label="Résumé options">
+          <p className="text-xs font-semibold text-white">
+            {resumeActions.find((action) => action.roleId === roleId && action.type === "resume-preview")?.label ?? "Authorized résumé"}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">Public résumé options · PDF</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {resumeActions.filter((action) => action.roleId === roleId).map((action) => (
+              <a key={action.id} href={action.href} className="rounded-full bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer">
+                {action.label}
+              </a>
+            ))}
+          </div>
+        </section>
+      ))}
+      {otherActions.length ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          {turn.actions.map((action) => (
-            <Link
+          {otherActions.map((action) => (
+            <a
               key={action.id}
               href={action.href}
               className="rounded-full bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer"
             >
               {action.label}
-            </Link>
+            </a>
           ))}
         </div>
       ) : null}
@@ -134,7 +252,7 @@ function AssistantLinks({ turn }: { turn: AssistantTurn }) {
 }
 
 export function AssistantConversation({ compact = false }: { compact?: boolean }) {
-  const { turns, pending } = useAssistant();
+  const { turns, pending, mode } = useAssistant();
   return (
     <ol
       className={`space-y-4 overflow-y-auto ${compact ? "max-h-[min(50vh,24rem)]" : "min-h-64 max-h-[58vh]"}`}
@@ -144,7 +262,7 @@ export function AssistantConversation({ compact = false }: { compact?: boolean }
     >
       {turns.length === 0 ? (
         <li className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-300">
-          Ask about Samuel&apos;s public projects, marketing work, career directions, or how a role aligns with his demonstrated evidence.
+          Ask about Samuel&apos;s public projects, marketing work, career directions, or evidence relevant to a role or job description.
         </li>
       ) : null}
       {turns.map((turn, index) => (
@@ -161,6 +279,9 @@ export function AssistantConversation({ compact = false }: { compact?: boolean }
           </p>
           <p className="whitespace-pre-wrap break-words">{turn.content}</p>
           {turn.role === "assistant" ? <AssistantLinks turn={turn} /> : null}
+          {turn.role === "assistant" && turn.requestMode === "job-description" && mode === "job-description" && turn.jobAnalysis ? (
+            <AssistantJobAnalysisCards requirements={turn.jobAnalysis} />
+          ) : null}
         </li>
       ))}
       {pending ? (
@@ -170,6 +291,55 @@ export function AssistantConversation({ compact = false }: { compact?: boolean }
         </li>
       ) : null}
     </ol>
+  );
+}
+
+function AssistantJobAnalysisCards({ requirements }: { requirements: readonly AssistantJobRequirement[] }) {
+  const statusStyles: Record<AssistantJobRequirement["status"], string> = {
+    documented: "border-emerald-300/25 bg-emerald-300/10 text-emerald-100",
+    related: "border-amber-300/25 bg-amber-300/10 text-amber-100",
+    "not-established": "border-white/15 bg-white/[0.04] text-slate-300",
+  };
+  const statusLabels: Record<AssistantJobRequirement["status"], string> = {
+    documented: "Documented in portfolio",
+    related: "Related portfolio evidence",
+    "not-established": "Not established by published information",
+  };
+
+  if (!requirements.length) return null;
+  return (
+    <section className="mt-4 space-y-3" aria-label="Job description evidence analysis">
+      <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-300">
+        Requirement evidence
+      </h3>
+      {requirements.map((requirement) => (
+        <article key={requirement.id} className="rounded-lg border border-white/10 bg-background/60 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] uppercase tracking-wide text-slate-400">{requirement.category}</span>
+            <span className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${statusStyles[requirement.status]}`}>
+              {statusLabels[requirement.status]}
+            </span>
+          </div>
+          <h4 className="mt-2 text-sm font-semibold text-white">{requirement.text}</h4>
+          <p className="mt-1 text-xs leading-5 text-slate-300">{requirement.explanation}</p>
+          {requirement.evidence.length ? (
+            <div className="mt-3 flex flex-wrap gap-2" aria-label="Requirement evidence sources">
+              {requirement.evidence.map((citation) => (
+                <a
+                  key={citation.id}
+                  href={citation.href}
+                  target={/^https?:\/\//i.test(citation.href) ? "_blank" : undefined}
+                  rel={/^https?:\/\//i.test(citation.href) ? "noopener noreferrer" : undefined}
+                  className="rounded-full border border-white/15 px-2.5 py-1 text-[11px] text-developer-light underline underline-offset-2 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer"
+                >
+                  {citation.title}
+                </a>
+              ))}
+            </div>
+          ) : null}
+        </article>
+      ))}
+    </section>
   );
 }
 
@@ -185,22 +355,37 @@ export function AssistantComposer({
     mode,
     roleId,
     jobDescription,
+    jobTitle,
+    responseLanguage,
+    draft,
     pending,
+    error,
+    retryQuestion,
     setMode,
     setRoleId,
     setJobDescription,
+    setJobTitle,
+    setResponseLanguage,
+    setDraft,
     send,
+    cancel,
+    clearConversation,
+    retry,
   } = useAssistant();
   const roles = useAssistantRoles();
-  const [message, setMessage] = useState("");
+  const pathname = usePathname();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const text = message.trim();
-    if (!text || pending || !enabled) return;
-    setMessage("");
-    void send(text);
+    const text = draft.trim();
+    const question = text || (mode === "job-description"
+      ? "Compare the supplied job description with Samuel's public portfolio evidence."
+      : "");
+    if (!question || pending || !enabled) return;
+    void send(question, Boolean(text));
   }
+
+  const contextualPrompt = getAssistantSuggestedQuestion(pathname);
 
   return (
     <form onSubmit={handleSubmit} className="mt-4 space-y-3">
@@ -234,48 +419,136 @@ export function AssistantComposer({
         </label>
       </div>
       {mode === "job-description" ? (
-        <label className="block text-xs font-medium text-slate-300">
-          Job description (up to 2,500 characters; not stored)
-          <textarea
-            value={jobDescription}
-            onChange={(event) => setJobDescription(event.target.value.slice(0, 2_500))}
-            maxLength={2_500}
-            rows={4}
-            disabled={!enabled || pending}
-            className="mt-1.5 w-full resize-y rounded-lg border border-white/15 bg-background px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:opacity-50"
-            placeholder="Paste the role requirements you want to compare."
-          />
-        </label>
+        <div className="space-y-3">
+          <label className="block text-xs font-medium text-slate-300">
+            Role title (optional)
+            <input
+              value={jobTitle}
+              onChange={(event) => setJobTitle(event.target.value.slice(0, 120))}
+              maxLength={120}
+              disabled={!enabled || pending}
+              className="mt-1.5 min-h-11 w-full rounded-lg border border-white/15 bg-background px-3 text-sm text-white placeholder:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:opacity-50"
+              placeholder="For example, Product Marketing Manager"
+            />
+          </label>
+          <label className="block text-xs font-medium text-slate-300">
+            Job description
+            <textarea
+              value={jobDescription}
+              onChange={(event) => setJobDescription(event.target.value.slice(0, ASSISTANT_JOB_DESCRIPTION_CHARACTER_LIMIT))}
+              maxLength={ASSISTANT_JOB_DESCRIPTION_CHARACTER_LIMIT}
+              rows={5}
+              disabled={!enabled || pending}
+              className="mt-1.5 w-full resize-y rounded-lg border border-white/15 bg-background px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:opacity-50"
+              placeholder="Paste the role requirements you want to compare."
+            />
+            <span className="mt-1 block text-right text-[11px] text-slate-400" aria-live="polite">
+              {jobDescription.length.toLocaleString()} / {ASSISTANT_JOB_DESCRIPTION_CHARACTER_LIMIT.toLocaleString()}
+            </span>
+          </label>
+          <button
+            type="button"
+            onClick={() => setJobDescription("")}
+            disabled={!jobDescription || pending}
+            className="min-h-9 rounded-full border border-white/15 px-3 text-xs text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Clear job description
+          </button>
+        </div>
       ) : null}
       <label className="block text-xs font-medium text-slate-300">
         Message
         <textarea
-          value={message}
-          onChange={(event) => setMessage(event.target.value.slice(0, 2_000))}
-          maxLength={2_000}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value.slice(0, ASSISTANT_LIMITS.messageCharacters))}
+          maxLength={ASSISTANT_LIMITS.messageCharacters}
           rows={compact ? 2 : 3}
           autoFocus={autoFocus}
           disabled={!enabled || pending}
           className="mt-1.5 w-full resize-y rounded-lg border border-white/15 bg-background px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:opacity-50"
-          placeholder="Ask a portfolio-grounded question…"
+          placeholder={mode === "job-description"
+            ? "Optional: ask a specific question about this role…"
+            : "Ask a portfolio-grounded question…"}
         />
+      </label>
+      {contextualPrompt ? (
+        <button
+          type="button"
+          onClick={() => setDraft(contextualPrompt)}
+          disabled={!enabled || pending}
+          className="min-h-9 rounded-full border border-developer-light/30 px-3 text-left text-xs text-developer-light hover:bg-developer-light/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:opacity-50"
+        >
+          Use suggestion: {contextualPrompt}
+        </button>
+      ) : null}
+      <label className="block text-xs font-medium text-slate-300">
+        Response language
+        <select
+          value={responseLanguage}
+          onChange={(event) => {
+            if (["auto", "en", "fr", "es", "de"].includes(event.target.value)) {
+              setResponseLanguage(event.target.value as "auto" | "en" | "fr" | "es" | "de");
+            }
+          }}
+          disabled={!enabled || pending}
+          className="mt-1.5 min-h-11 w-full rounded-lg border border-white/15 bg-background px-3 text-sm text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:opacity-50"
+        >
+          <option value="auto">Automatic</option>
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+          <option value="es">Español</option>
+          <option value="de">Deutsch</option>
+        </select>
       </label>
       {!enabled ? (
         <p className="text-sm leading-6 text-amber-200">
           Dual Edge AI is not configured for this environment. No message has been sent.
         </p>
       ) : null}
+      <p className="rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs leading-5 text-slate-400">
+        Your message and, in comparison mode, the job description are sent to OpenAI to generate a response. This site does not save them. Do not include confidential, sensitive, or personal information; review OpenAI&apos;s privacy terms before continuing.
+      </p>
+      {error ? (
+        <div className="rounded-lg border border-rose-300/25 bg-rose-300/5 p-3 text-sm leading-6 text-rose-100" role="alert">
+          <p>{error}</p>
+          {retryQuestion ? (
+            <button
+              type="button"
+              onClick={retry}
+              disabled={!enabled || pending}
+              className="mt-2 min-h-9 rounded-full border border-rose-200/30 px-3 text-xs font-semibold text-white hover:bg-rose-100/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:opacity-50"
+            >
+              Retry previous question
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-xs leading-5 text-slate-400">
-          Answers use selected public portfolio evidence. Messages are not saved by this site.
-        </p>
         <button
-          type="submit"
-          disabled={!enabled || pending || !message.trim()}
-          className="min-h-11 rounded-full bg-developer px-5 py-2 text-sm font-semibold text-white hover:bg-developer/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-developer disabled:cursor-not-allowed disabled:opacity-50"
+          type="button"
+          onClick={clearConversation}
+          className="min-h-10 rounded-full border border-white/15 px-4 text-xs text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer"
         >
-          {pending ? "Checking…" : "Send message"}
+          Clear conversation
         </button>
+        <div className="flex flex-wrap gap-2">
+          {pending ? (
+            <button
+              type="button"
+              onClick={cancel}
+              className="min-h-11 rounded-full border border-white/20 px-4 text-sm text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer"
+            >
+              Cancel request
+            </button>
+          ) : null}
+          <button
+            type="submit"
+            disabled={!enabled || pending || (mode === "job-description" ? !jobDescription.trim() : !draft.trim())}
+            className="min-h-11 rounded-full bg-developer px-5 py-2 text-sm font-semibold text-white hover:bg-developer/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-developer disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {pending ? "Checking…" : mode === "job-description" ? "Analyze description" : "Send message"}
+          </button>
+        </div>
       </div>
     </form>
   );
@@ -300,62 +573,164 @@ export function AssistantProvider({
   const [mode, setMode] = useState<AssistantMode>("conversation");
   const [roleId, setRoleId] = useState<string>("general");
   const [jobDescription, setJobDescription] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
+  const [responseLanguage, setResponseLanguage] = useState<AssistantResponseLanguage>("auto");
+  const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<AssistantTurn[]>([]);
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryQuestion, setRetryQuestion] = useState<string | null>(null);
   const pendingRequestRef = useRef(false);
+  const requestGenerationRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  const send = useCallback(async (text: string) => {
-    if (!enabled || pendingRequestRef.current || !text.trim()) return;
+  const cancel = useCallback(() => {
+    requestGenerationRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    pendingRequestRef.current = false;
+    setPending(false);
+  }, []);
+
+  const clearConversation = useCallback(() => {
+    cancel();
+    setTurns([]);
+    setDraft("");
+    setJobDescription("");
+    setJobTitle("");
+    setError(null);
+    setRetryQuestion(null);
+  }, [cancel]);
+
+  const send = useCallback(async (text: string, clearDraft = false) => {
+    const question = text.trim();
+    if (!enabled || pendingRequestRef.current || !question) return;
     pendingRequestRef.current = true;
-    const userTurn: AssistantTurn = { role: "user", content: text.trim(), citations: [], actions: [] };
-    const updated = [...turns, userTurn].slice(-8);
-    setTurns((current) => [...current, userTurn].slice(-16));
+    const generation = requestGenerationRef.current + 1;
+    requestGenerationRef.current = generation;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const requestMode = mode;
+    const userTurn: AssistantTurn = {
+      role: "user",
+      content: question,
+      requestMode,
+      citations: [],
+      actions: [],
+    };
+    const currentTurns = turns.at(-1)?.role === "user" && turns.at(-1)?.content === question
+      ? [...turns]
+      : [...turns, userTurn];
+    setTurns(currentTurns.slice(-32));
     setPending(true);
+    setError(null);
+    setRetryQuestion(question);
     try {
+      const history = budgetAssistantHistory(
+        [...turns.filter((turn) => turn.requestMode !== "job-description"), userTurn],
+        {
+          mode: requestMode,
+          roleId,
+          jobDescription,
+          jobTitle,
+          responseLanguage,
+        },
+      );
+      const requestBody = {
+        mode: requestMode,
+        roleId,
+        ...(requestMode === "job-description"
+          ? {
+              jobDescription,
+              ...(jobTitle.trim() ? { jobTitle: jobTitle.trim() } : {}),
+            }
+          : {}),
+        ...(responseLanguage !== "auto" ? { responseLanguage } : {}),
+        messages: history,
+      };
       const response = await fetch("/api/assistant/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, roleId, jobDescription, messages: updated }),
+        body: JSON.stringify(requestBody),
+        signal: controller.signal,
       });
+      if (generation !== requestGenerationRef.current) return;
       const result: unknown = await response.json();
+      if (generation !== requestGenerationRef.current) return;
       if (!response.ok) {
         const detail = result && typeof result === "object" && "error" in result && typeof result.error === "string"
           ? result.error
           : "The assistant could not complete this request.";
+        if (response.status === 429) {
+          const seconds = Number(response.headers.get("Retry-After"));
+          throw new Error(Number.isFinite(seconds) && seconds > 0
+            ? `The assistant request limit was reached. Please retry after ${Math.ceil(seconds)} seconds.`
+            : "The assistant request limit was reached. Please try again later.");
+        }
         throw new Error(detail);
       }
       const reply = readReply(result);
-      const assistantTurn: AssistantTurn = { role: "assistant", ...reply };
-      setTurns((current) => [...current, assistantTurn].slice(-16));
+      if (generation !== requestGenerationRef.current) return;
+      const assistantTurn: AssistantTurn = { role: "assistant", requestMode, ...reply };
+      setTurns((current) => [...current, assistantTurn].slice(-32));
+      setRetryQuestion(null);
+      if (clearDraft) setDraft((current) => current.trim() === question ? "" : current);
     } catch (error) {
-      const assistantTurn: AssistantTurn = {
-        role: "assistant",
-        content: error instanceof Error ? error.message : "The assistant could not complete this request.",
-        citations: [],
-        actions: [],
-      };
-      setTurns((current) => [
-        ...current,
-        assistantTurn,
-      ].slice(-16));
+      if (generation !== requestGenerationRef.current) return;
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setError(error instanceof Error ? error.message : "The assistant could not complete this request.");
     } finally {
-      pendingRequestRef.current = false;
-      setPending(false);
+      if (generation === requestGenerationRef.current) {
+        pendingRequestRef.current = false;
+        abortControllerRef.current = null;
+        setPending(false);
+      }
     }
-  }, [enabled, jobDescription, mode, roleId, turns]);
+  }, [enabled, jobDescription, jobTitle, mode, responseLanguage, roleId, turns]);
+
+  const retry = useCallback(() => {
+    if (retryQuestion) void send(retryQuestion, true);
+  }, [retryQuestion, send]);
 
   const value = useMemo<AssistantContextValue>(() => ({
     enabled,
     mode,
     roleId,
     jobDescription,
+    jobTitle,
+    responseLanguage,
+    draft,
     turns,
     pending,
+    error,
+    retryQuestion,
     setMode,
     setRoleId,
     setJobDescription,
+    setJobTitle,
+    setResponseLanguage,
+    setDraft,
     send,
-  }), [enabled, mode, roleId, jobDescription, turns, pending, send]);
+    cancel,
+    clearConversation,
+    retry,
+  }), [
+    enabled,
+    mode,
+    roleId,
+    jobDescription,
+    jobTitle,
+    responseLanguage,
+    draft,
+    turns,
+    pending,
+    error,
+    retryQuestion,
+    send,
+    cancel,
+    clearConversation,
+    retry,
+  ]);
 
   return (
     <AssistantRolesContext.Provider value={roles}>
@@ -370,33 +745,40 @@ export function AssistantProvider({
 function FloatingAssistant() {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const closePanel = useCallback(() => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && open) {
-        setOpen(false);
-        triggerRef.current?.focus();
+        closePanel();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open]);
+  }, [closePanel, open]);
 
   return (
-    <div className="fixed bottom-4 right-4 z-[70] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
+    <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-[70] flex flex-col items-end gap-3 sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:right-[max(1.5rem,env(safe-area-inset-right))]">
       <div id="dual-edge-assistant-panel" hidden={!open}>
         {open ? (
           <section
             aria-label="Dual Edge AI assistant"
-            className="flex max-h-[min(82vh,42rem)] w-[min(92vw,26rem)] flex-col overflow-y-auto rounded-2xl border border-white/15 bg-background/98 p-4 text-white shadow-2xl shadow-black/50 backdrop-blur-xl sm:p-5"
+            className="flex max-h-[min(82dvh,42rem)] w-[min(92vw,26rem)] flex-col overflow-y-auto rounded-2xl border border-white/15 bg-background/98 p-4 text-white shadow-2xl shadow-black/50 backdrop-blur-xl sm:p-5"
           >
           <header className="mb-4 flex items-start justify-between gap-3">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-developer-light">Portfolio-grounded assistant</p>
-              <h2 className="mt-1 text-lg font-semibold">Dual Edge AI</h2>
+            <div className="flex items-center gap-3">
+              <PersonalMonogram size={36} className="shrink-0 rounded-lg" />
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-developer-light">Portfolio-grounded assistant</p>
+                <h2 className="mt-1 text-lg font-semibold">Dual Edge AI</h2>
+              </div>
             </div>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={closePanel}
               className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-white/15 text-lg text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer"
               aria-label="Close assistant"
             >
