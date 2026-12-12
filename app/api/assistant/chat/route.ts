@@ -15,6 +15,7 @@ import { executeAssistantRequest, prepareAssistantRequest } from "@/lib/assistan
 import { getEligibleStaticResumeVariants } from "@/lib/resume-variants";
 import { authorizeEvaluationEstimate, EVALUATION_REQUEST_BYTES, reserveEvaluationEstimate } from "@/lib/assistant/evaluation-access";
 import { getEvaluationFingerprint } from "@/lib/assistant/evaluation-fingerprint";
+import { readLimitedBody } from "@/lib/security/request-body";
 
 export const runtime = "nodejs";
 
@@ -28,33 +29,6 @@ function jsonResponse(body: unknown, status: number, retryAfter?: number): Respo
   });
   if (retryAfter) headers.set("Retry-After", String(retryAfter));
   return new Response(JSON.stringify(body), { status, headers });
-}
-
-async function readLimitedBody(
-  request: Request,
-  maximumBytes: number,
-): Promise<{ text: string } | { tooLarge: true }> {
-  const reader = request.body?.getReader();
-  if (!reader) return { text: "" };
-  const decoder = new TextDecoder();
-  let size = 0;
-  let text = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maximumBytes) {
-        await reader.cancel();
-        return { tooLarge: true };
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-    text += decoder.decode();
-    return { text };
-  } finally {
-    reader.releaseLock();
-  }
 }
 
 export async function POST(request: Request) {

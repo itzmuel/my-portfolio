@@ -18,6 +18,7 @@ export async function getEvaluationFingerprint(knowledge: AssistantKnowledge, mo
     "lib/assistant/limits.ts",
     "lib/assistant/config.ts",
     "lib/assistant/evaluation-fingerprint.ts",
+    "lib/security/request-body.ts",
     "lib/recruiter-profile-core.ts",
     "lib/resume-variants.ts",
     "data/resumes.ts",

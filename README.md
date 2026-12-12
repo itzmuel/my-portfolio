@@ -61,6 +61,12 @@ The assistant endpoint is deliberately disabled in production, even when `ASSIST
 
 Job analysis describes whether information is documented in the portfolio, not candidate competence or hiring suitability. Requirement quotations and evidence identifiers are validated; lexical checks are not a guarantee of factual correctness. Visitors should review cited sources. Cancelling an in-flight request prevents the site from displaying a late response but does not guarantee that the provider incurred no charges.
 
+### Phase 9.2 integration status
+
+The contact submission schema, HTML escaping, bounded request-body reader and a dependency-injected Turnstile verification routine are groundwork only. They are not wired to a contact form, contact API, Redis or a live verification provider. The Turnstile routine requires its caller to atomically claim a keyed token digest in shared storage before contacting Cloudflare; the included in-memory test double does not demonstrate distributed atomicity. Contact submission and production assistant access remain unavailable until the required shared controls are implemented and verified.
+
+Before public AI activation, Phase 10 must address unsupported municipal-deployment claims, campaign attribution, cumulative footfall versus unique visitors, certification negation, contradictory job-analysis requirements, invalid evidence objects and automated React interaction coverage. Existing validation is not a guarantee that every natural-language claim is accurate.
+
 Live provider checks are opt-in and incur API usage. Set `ASSISTANT_EVALUATION_ENABLED=true` and a random `ASSISTANT_EVALUATION_SECRET` of at least 32 characters in `.env.local`, then start the enabled development server bound only to loopback. Set `ASSISTANT_LIVE_EVALUATION=true` for the evaluation process, then run:
 
 ```bash
