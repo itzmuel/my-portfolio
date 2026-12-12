@@ -48,8 +48,13 @@ export function validateContactSubmission(
   const name = field("name", true, 100);
   if (name.length < 2) errors.name = "Enter at least 2 characters.";
   const email = field("email", true, 254);
-  if (!/^[^\s@<>(),;:"\\]+@[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?\.[a-zA-Z]{2,}$/.test(email) ||
-      email.split("@")[0].length > 64 || email.includes("..")) errors.email = "Enter a valid email address.";
+  const [local, domain, extra] = email.split("@");
+  const labels = domain?.split(".") ?? [];
+  if (extra !== undefined || !local || local.length > 64 ||
+      !/^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*$/.test(local) ||
+      labels.length < 2 || labels.some((label) => label.length > 63 ||
+        !/^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/.test(label)) ||
+      !/^[a-zA-Z]{2,}$/.test(labels.at(-1) ?? "")) errors.email = "Enter a valid email address.";
   const type = field("type", true, 32);
   const validType = CONTACT_TYPES.find((item) => item === type);
   if (!validType) errors.type = "Choose a valid enquiry type.";

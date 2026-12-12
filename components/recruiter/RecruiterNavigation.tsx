@@ -10,7 +10,7 @@ const links = [
   { label: "Recruiter", href: "/recruiter" },
   { label: "Dual Edge AI", href: "/assistant" },
   { label: "Résumés", href: "/recruiter/resumes" },
-  { label: "Contact", href: "/recruiter#recruiter-contact" },
+  { label: "Contact", href: "/contact" },
 ] as const;
 
 export function RecruiterNavigation({ currentPage = "profile" }: { currentPage?: "profile" | "resumes" }) {

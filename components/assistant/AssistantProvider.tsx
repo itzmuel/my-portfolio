@@ -519,7 +519,7 @@ export function AssistantComposer({
         </p>
       ) : null}
       <p className="rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs leading-5 text-slate-400">
-        Your message and, in comparison mode, the job description are sent to OpenAI to generate a response. This site does not save them. Do not include confidential, sensitive, or personal information; review OpenAI&apos;s privacy terms before continuing.
+        Your message and, in comparison mode, the job description are sent to OpenAI to generate a response. This site does not save them. Do not include confidential, sensitive, or personal information; review OpenAI&apos;s privacy terms and this site&apos;s <Link href="/privacy" className="underline">privacy information</Link> before continuing.
       </p>
       {error ? (
         <div className="rounded-lg border border-rose-300/25 bg-rose-300/5 p-3 text-sm leading-6 text-rose-100" role="alert">

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { GuidedDiscovery } from "@/components/recruiter/GuidedDiscovery";
 import { RecruiterHero } from "@/components/recruiter/RecruiterHero";
 import { RecruiterNavigation } from "@/components/recruiter/RecruiterNavigation";
@@ -61,12 +62,12 @@ export default async function RecruiterPage({ searchParams }: RecruiterPageProps
               <h2 id="recruiter-contact-heading" className="mt-3 break-words text-3xl font-semibold tracking-[-0.05em] text-white">Let&apos;s discuss your opening.</h2>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">For role details, availability or a conversation about relevant experience, please get in touch.</p>
             </div>
-            <a
-              href={`mailto:${profile.email}?subject=${encodeURIComponent(`Recruiting inquiry: ${profile.role.title}`)}`}
+            <Link
+              href={`/contact?type=employment&role=${encodeURIComponent(profile.role.id)}`}
               className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-developer px-6 py-3 text-sm font-semibold text-white hover:bg-developer/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-developer"
             >
-              Email Samuel
-            </a>
+              Contact Samuel
+            </Link>
           </div>
         </section>
       </main>

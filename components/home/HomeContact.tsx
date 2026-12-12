@@ -28,7 +28,7 @@ export function HomeContact() {
             </p>
           </div>
           <ActionLink
-            href={`mailto:${portfolioProfile.email}`}
+            href="/contact"
             variant="light"
             className="min-h-12 max-w-full whitespace-normal break-words justify-self-start px-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-marketing"
           >

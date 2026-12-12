@@ -27,13 +27,12 @@ export function DeveloperContact() {
               building useful mobile and web products.
             </p>
           </div>
-          <a
-            href={`mailto:${portfolioProfile.email}`}
+          <Link
+            href="/contact?type=collaboration"
             className="site-button w-fit max-w-full break-words bg-developer px-6 py-3 text-white hover:bg-developer/90"
           >
-            Email Samuel
-            <span className="sr-only"> at {portfolioProfile.email}</span>
-          </a>
+            Contact Samuel
+          </Link>
         </div>
 
         <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-300">

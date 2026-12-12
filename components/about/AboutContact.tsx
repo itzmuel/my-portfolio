@@ -12,7 +12,7 @@ export function AboutContact() {
           {portfolioProfile.publicLocation ? <p className="mt-4 flex items-center gap-2 text-sm text-slate-400"><span aria-hidden="true">⌖</span>{portfolioProfile.publicLocation.displayLabel}</p> : null}
         </div>
         <div className="flex flex-wrap gap-3">
-          <a href={`mailto:${portfolioProfile.email}`} className="site-button min-h-12 bg-developer px-5 text-white hover:bg-developer/90">Email Samuel</a>
+          <Link href="/contact" className="site-button min-h-12 bg-developer px-5 text-white hover:bg-developer/90">Contact Samuel</Link>
           <Link href="/developer" className="site-button min-h-12 border border-white/15 bg-white/5 px-5 text-white hover:bg-white/10">Engineering</Link>
           <Link href="/marketing" className="site-button min-h-12 border border-marketing/35 bg-marketing/8 px-5 text-white hover:bg-marketing/15">Marketing</Link>
         </div>

@@ -45,12 +45,12 @@ export function DeveloperHero() {
             >
               More about my background
             </Link>
-            <a
-              href={`mailto:${portfolioProfile.email}`}
+            <Link
+              href="/contact?type=collaboration"
               className="site-button max-w-full whitespace-normal break-words border border-white/15 bg-white/5 text-white hover:bg-white/10"
             >
               Get in touch
-            </a>
+            </Link>
             <a
               href={portfolioProfile.links.github}
               target="_blank"

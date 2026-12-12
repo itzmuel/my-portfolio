@@ -27,6 +27,7 @@ export function SiteFooter({ label, links, tone }: SiteFooterProps) {
             {link.label}
           </Link>
         ))}
+        {!links.some((link) => link.href === "/privacy") && <Link href="/privacy" className={toneClasses[tone]}>Privacy</Link>}
       </div>
     </div>
   );

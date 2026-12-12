@@ -11,7 +11,7 @@ export function MarketingContact() {
             <h2 id="marketing-contact-heading" className="mt-4 max-w-3xl break-words text-5xl font-semibold leading-[1] tracking-[-0.06em] text-[#F5F3FF] sm:text-6xl">Let&apos;s create something meaningful.</h2>
             <p className="mt-5 max-w-2xl text-base leading-8 text-[#C8BCE5] sm:text-lg">Whether you&apos;re exploring a new brand direction, developing a campaign or looking for someone who connects business strategy with technology, I&apos;d love to connect.</p>
           </div>
-          <a href={`mailto:${portfolioProfile.email}`} className="site-button min-h-12 max-w-full break-words justify-self-start bg-[#8B5CF6] px-6 text-white hover:bg-[#7C3AED] focus-visible:outline-marketing-light">Email me <span aria-hidden="true" className="ml-3">↗</span></a>
+          <Link href="/contact?type=collaboration" className="site-button min-h-12 max-w-full break-words justify-self-start bg-[#8B5CF6] px-6 text-white hover:bg-[#7C3AED] focus-visible:outline-marketing-light">Contact me <span aria-hidden="true" className="ml-3">↗</span></Link>
         </div>
         <div className="mt-10 flex flex-wrap gap-x-7 gap-y-3 border-t border-white/10 pt-6 text-sm text-[#C8BCE5]">
           <a href={portfolioProfile.links.linkedin} target="_blank" rel="noopener noreferrer" className="min-h-11 rounded-sm py-3 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-light">LinkedIn<span className="sr-only"> (opens in a new tab)</span></a>
