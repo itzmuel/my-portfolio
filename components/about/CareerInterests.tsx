@@ -13,13 +13,13 @@ export function CareerInterests() {
   const visibleCategories = careerInterestCategories
     .map((category) => ({
       ...category,
-      interests: [...category.interests]
+      interests: category.interests
+        .filter((interest) => interest.publicVisibility)
         .sort((a, b) => a.displayOrder - b.displayOrder)
-        .filter((interest) => {
-          if (!interest.publicVisibility) return false;
-          if (category.id === "independent-collaboration") return true;
-          return Boolean(resolvePublicEvidenceMany(interest.evidence ?? []).length);
-        }),
+        .map((interest) => ({
+          ...interest,
+          evidenceItems: resolvePublicEvidenceMany(interest.evidence ?? []),
+        })),
     }))
     .filter((category) => category.interests.length > 0)
     .sort((a, b) => a.displayOrder - b.displayOrder);
@@ -41,32 +41,21 @@ export function CareerInterests() {
                   <li key={interest.id} className="border-t border-white/8 pt-4 first:border-0 first:pt-0">
                     <h3 className="break-words text-lg font-semibold text-white">{interest.title}</h3>
                     <p className="mt-2 break-words text-sm leading-6 text-slate-300">{interest.description}</p>
-                    {(() => {
-                      const evidenceItems = interest.evidence?.length
-                        ? resolvePublicEvidenceMany(interest.evidence)
-                        : [];
-                      if (evidenceItems.length > 0) {
-                        return (
-                          <div className="mt-3 flex flex-wrap gap-3">
-                            {evidenceItems.map((evidence) => (
-                              <Link
-                                key={`${evidence.type}-${evidence.id}`}
-                                href={evidence.destination}
-                                className={`text-xs font-medium underline decoration-white/20 underline-offset-4 ${evidence.type === "campaign" ? "text-marketing-light" : "text-developer-light"}`}
-                              >
-                                {evidence.title}
-                              </Link>
-                            ))}
-                          </div>
-                        );
-                      }
-                      if (interest.categoryId === "independent-collaboration") {
-                        return (
-                          <Link href="#contact" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-developer-light">Contact me <span aria-hidden="true" className="ml-2">→</span></Link>
-                        );
-                      }
-                      return null;
-                    })()}
+                    {interest.evidenceItems.length > 0 ? (
+                      <div className="mt-3 flex flex-wrap gap-3">
+                        {interest.evidenceItems.map((evidence) => (
+                          <Link
+                            key={`${evidence.type}:${evidence.id}`}
+                            href={evidence.destination}
+                            className={`text-xs font-medium underline decoration-white/20 underline-offset-4 ${evidence.type === "campaign" ? "text-marketing-light" : "text-developer-light"}`}
+                          >
+                            {evidence.title}
+                          </Link>
+                        ))}
+                      </div>
+                    ) : interest.categoryId === "independent-collaboration" ? (
+                      <Link href="#contact" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-developer-light">Contact me <span aria-hidden="true" className="ml-2">→</span></Link>
+                    ) : null}
                   </li>
                 ))}
               </ul>

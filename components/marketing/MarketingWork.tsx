@@ -20,7 +20,13 @@ export function MarketingWork() {
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#A78BFA]">Selected work</p>
           <h2 id="marketing-work-heading" className="mt-4 break-words text-4xl font-semibold leading-[1] tracking-[-0.055em] text-[#F5F3FF] sm:text-5xl">Brand work with a clear point of view.</h2>
         </div>
-        <FeaturedCampaign campaign={featured} />
+        {featured ? (
+          <div id={`campaign-${featured.id}`} className="scroll-mt-24">
+            <FeaturedCampaign campaign={featured} />
+          </div>
+        ) : (
+          <FeaturedCampaign />
+        )}
         {visibleSelected.length > 0 ? (
           <div className="mt-8 grid gap-5 md:grid-cols-2">
             {visibleSelected.map((campaign) => (

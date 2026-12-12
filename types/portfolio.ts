@@ -128,6 +128,16 @@ export interface ProfessionalExperience {
   verificationNotes: readonly string[];
 }
 
+export interface PublicProfessionalExperience {
+  id: string;
+  role: string;
+  organization: string;
+  startDate?: string;
+  endDate?: string;
+  summary?: string;
+  technologies?: readonly string[];
+}
+
 export interface TechnicalSkillGroup {
   title: string;
   items: readonly string[];
@@ -233,7 +243,6 @@ export interface CrossDisciplinaryStrength {
 }
 
 export interface FeaturedProjectPresentation {
-  id: string;
   evidence: TypedEvidenceReference;
   discipline: "Engineering" | "Marketing" | "Multidisciplinary";
   description: string;
@@ -251,9 +260,7 @@ export interface AboutProfileContent {
   philosophy: readonly WorkingPhilosophyPrinciple[];
   strengthsHeading: string;
   strengths: readonly CrossDisciplinaryStrength[];
-  featuredProjectIds: readonly string[];
-  featuredCampaignIds: readonly string[];
-  featuredProjectPresentations?: readonly FeaturedProjectPresentation[];
+  featuredWorkPresentations: readonly FeaturedProjectPresentation[];
 }
 
 export interface MarketingCapability {

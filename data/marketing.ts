@@ -242,15 +242,19 @@ export const selectedCampaignIds = [
   "ow-couture",
 ] as const;
 
-export const publicMarketingCampaigns: readonly PublicMarketingCampaign[] =
-  marketingCampaigns
-    .filter((campaign) =>
+export function selectPublicMarketingCampaigns(
+  campaigns: readonly MarketingCampaign[],
+): readonly MarketingCampaign[] {
+  return campaigns.filter((campaign) =>
       campaign.visibility === "public" &&
       campaign.publicationPermission === "confirmed" &&
       campaign.verificationStatus === "verified" &&
       Boolean(campaign.summary?.trim()),
-    )
-    .map((campaign) => ({
+  );
+}
+
+export const publicMarketingCampaigns: readonly PublicMarketingCampaign[] =
+  selectPublicMarketingCampaigns(marketingCampaigns).map((campaign) => ({
       id: campaign.id,
       title: campaign.title,
       brand: campaign.brand,
@@ -289,5 +293,11 @@ export const publicMarketingCampaigns: readonly PublicMarketingCampaign[] =
       imageAlt: campaign.imageAlt,
       featured: campaign.featured,
       caseStudyUrl: campaign.caseStudyUrl,
-      externalCampaignUrl: campaign.externalCampaignUrl,
+      externalCampaignUrl: campaign.verificationSources?.some(
+        (source) =>
+          source.status === "verified" &&
+          source.href === campaign.externalCampaignUrl,
+      )
+        ? campaign.externalCampaignUrl
+        : undefined,
     }));

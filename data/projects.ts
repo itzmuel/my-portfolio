@@ -405,13 +405,19 @@ export const softwareProjects: readonly SoftwareProject[] = projectRecords.map(
   }),
 );
 
-export const publicSoftwareProjects = softwareProjects.filter(
-  (project) =>
+export function selectPublicSoftwareProjects(
+  projects: readonly SoftwareProject[],
+): readonly SoftwareProject[] {
+  return projects.filter(
+    (project) =>
     project.visibility === "public" &&
     project.verificationStatus === "verified" &&
     Boolean(project.summary?.trim()) &&
     project.verificationSources?.some((source) => source.status === "verified"),
-);
+  );
+}
+
+export const publicSoftwareProjects = selectPublicSoftwareProjects(softwareProjects);
 
 export const publicSoftwareProjectData: readonly PublicSoftwareProject[] =
   publicSoftwareProjects.map((project) => ({
@@ -431,11 +437,22 @@ export const publicSoftwareProjectData: readonly PublicSoftwareProject[] =
     image: project.image,
     imageAlt: project.imageAlt,
     caseStudyUrl: project.caseStudyUrl,
-    liveDemoUrl: project.liveDemoUrl,
-    repository: project.repository,
+    repository: project.verificationSources?.some(
+      (source) =>
+        source.kind === "repository" &&
+        source.status === "verified" &&
+        source.href === project.repository,
+    )
+      ? project.repository
+      : undefined,
     deploymentStatus:
       project.deploymentVerificationStatus === "verified" &&
       project.deploymentStatus !== "unconfirmed"
         ? project.deploymentStatus
+        : undefined,
+    liveDemoUrl:
+      project.deploymentVerificationStatus === "verified" &&
+      project.deploymentStatus === "deployed"
+        ? project.liveDemoUrl
         : undefined,
   }));

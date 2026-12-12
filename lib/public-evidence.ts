@@ -1,41 +1,32 @@
 import "server-only";
 
-import { publicProfessionalExperience } from "@/data/experience";
+import { publicProfessionalExperienceData } from "@/data/experience";
 import { publicMarketingCampaigns } from "@/data/marketing";
-import { publicSoftwareProjects } from "@/data/projects";
+import { publicSoftwareProjectData } from "@/data/projects";
 import type { TypedEvidenceReference } from "@/types/portfolio";
+import type { PublicEvidence } from "./public-evidence-core";
 import {
   deduplicateEvidenceReferences,
+  resolveTypedEvidence,
   resolveTypedEvidenceMany,
-} from "./public-evidence-core.mjs";
+} from "./public-evidence-core";
 
-export type PublicEvidenceType = "project" | "campaign" | "experience";
-
-export interface PublicEvidence {
-  id: string;
-  type: PublicEvidenceType;
-  title: string;
-  summary: string;
-  destination: string;
-  technologies?: readonly string[];
-  capabilities?: readonly string[];
-}
+export type { PublicEvidence };
 
 export function resolvePublicEvidence(reference: TypedEvidenceReference): PublicEvidence | null {
-  const [item] = resolveTypedEvidenceMany([reference], {
-    projects: publicSoftwareProjects,
+  return resolveTypedEvidence(reference, {
+    projects: publicSoftwareProjectData,
     campaigns: publicMarketingCampaigns,
-    experience: publicProfessionalExperience,
-  }) as readonly PublicEvidence[];
-  return item ?? null;
+    experience: publicProfessionalExperienceData,
+  });
 }
 
 export function resolvePublicEvidenceMany(references: readonly TypedEvidenceReference[]): readonly PublicEvidence[] {
   return resolveTypedEvidenceMany(references, {
-    projects: publicSoftwareProjects,
+    projects: publicSoftwareProjectData,
     campaigns: publicMarketingCampaigns,
-    experience: publicProfessionalExperience,
-  }) as readonly PublicEvidence[];
+    experience: publicProfessionalExperienceData,
+  });
 }
 
 export function deduplicatePublicEvidenceReferences(references: readonly TypedEvidenceReference[]) {

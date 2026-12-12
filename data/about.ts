@@ -36,12 +36,10 @@ export const aboutProfile: AboutProfileContent = {
     { id: "communication", title: "Communication and coordination", description: "Working across technical and business contexts." },
     { id: "adaptability", title: "Adaptability", description: "Applying knowledge across different tools, platforms and disciplines." },
   ],
-  featuredProjectIds: ["fixmycity", "ow-couture"],
-  featuredCampaignIds: ["flying-fish-pool-party"],
-  featuredProjectPresentations: [
-    { id: "fixmycity", evidence: { type: "project", id: "fixmycity" }, discipline: "Engineering", description: "Demonstrates software development, product thinking and academic recognition." },
-    { id: "flying-fish-pool-party", evidence: { type: "campaign", id: "flying-fish-pool-party" }, discipline: "Marketing", description: "Demonstrates experiential marketing and campaign contribution." },
-    { id: "ow-couture", evidence: { type: "project", id: "ow-couture" }, discipline: "Multidisciplinary", description: "Demonstrates responsive web development and a digital brand experience." },
+  featuredWorkPresentations: [
+    { evidence: { type: "project", id: "fixmycity" }, discipline: "Engineering", description: "Demonstrates software development, product thinking and academic recognition." },
+    { evidence: { type: "campaign", id: "flying-fish-pool-party" }, discipline: "Marketing", description: "Demonstrates experiential marketing and campaign contribution." },
+    { evidence: { type: "project", id: "ow-couture" }, discipline: "Multidisciplinary", description: "Demonstrates responsive web development and a digital brand experience." },
   ],
 };
 

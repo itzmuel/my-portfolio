@@ -1,4 +1,7 @@
-import type { ProfessionalExperience } from "@/types/portfolio";
+import type {
+  ProfessionalExperience,
+  PublicProfessionalExperience,
+} from "@/types/portfolio";
 
 export const professionalExperience: readonly ProfessionalExperience[] = [
   {
@@ -165,3 +168,14 @@ export const publicProfessionalExperience = professionalExperience
     if (aRank !== bRank) return aRank - bRank;
     return professionalExperience.indexOf(a) - professionalExperience.indexOf(b);
   });
+
+export const publicProfessionalExperienceData: readonly PublicProfessionalExperience[] =
+  publicProfessionalExperience.map((record) => ({
+    id: record.id,
+    role: record.role,
+    organization: record.organization,
+    startDate: record.startDate,
+    endDate: record.endDate,
+    summary: record.summary,
+    technologies: record.technologies,
+  }));
