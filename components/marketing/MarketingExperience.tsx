@@ -1,11 +1,6 @@
 import { educationRecords } from "@/data/developer";
 import { professionalExperience } from "@/data/experience";
-
-const campaignNames: Record<string, string> = {
-  "flying-fish-pool-party": "Flying Fish Pool Party",
-  "castle-lite-nba-24": "Castle Lite × NBA '24",
-  "helgg-e-mobility": "Helgg e-mobility",
-};
+import { publicMarketingCampaigns } from "@/data/marketing";
 
 export function MarketingExperience() {
   const experience = professionalExperience.filter(
@@ -42,7 +37,7 @@ export function MarketingExperience() {
                 ) : null}
                 {record.associatedCampaignIds?.length ? (
                   <p className="mt-5 text-xs uppercase tracking-[0.12em] text-[#A78BFA]">
-                    Campaigns: {record.associatedCampaignIds.map((id) => campaignNames[id] ?? id).join(" · ")}
+                    Campaigns: {record.associatedCampaignIds.map((id) => publicMarketingCampaigns.find((campaign) => campaign.id === id)?.title ?? id).join(" · ")}
                   </p>
                 ) : null}
               </article>

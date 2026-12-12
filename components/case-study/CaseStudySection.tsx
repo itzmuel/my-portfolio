@@ -47,6 +47,9 @@ export function CaseStudySection({ section, index }: { section: Section; index: 
           <p className="sr-only">{section.textAlternative}</p>
         </div>
       ) : null}
+      {section.type === "metrics" ? (
+        <p className="mt-6 max-w-3xl text-base leading-8 text-slate-300">{section.description}</p>
+      ) : null}
       {section.type === "recognition" ? (
         <div className="mt-8 max-w-3xl rounded-xl border border-developer/25 bg-developer/8 p-6">
           <h3 className="text-2xl font-semibold text-white">{section.title}</h3>

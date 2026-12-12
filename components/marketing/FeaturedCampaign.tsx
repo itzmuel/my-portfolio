@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { PublicMarketingCampaign } from "@/types/portfolio";
+import { formatCampaignMetric } from "@/lib/campaign-metrics";
 
 export function FeaturedCampaign({ campaign }: { campaign?: PublicMarketingCampaign }) {
   if (!campaign) {
@@ -39,9 +40,7 @@ export function FeaturedCampaign({ campaign }: { campaign?: PublicMarketingCampa
         {campaign.outcomes?.find((outcome) => outcome.featuredMetric) ? (() => {
           const metric = campaign.outcomes?.find((outcome) => outcome.featuredMetric);
           if (!metric) return null;
-          const value = typeof metric.numericValue === "number"
-            ? `${metric.displayPrefix ?? ""}${metric.numericValue.toLocaleString("en-CA")}${metric.displaySuffix ?? ""}`
-            : metric.qualitativeDescription;
+          const value = formatCampaignMetric(metric);
           return value ? (
             <div className="mt-6 border-l border-[#F97316]/60 pl-5">
               <p className="text-4xl font-semibold tracking-[-0.05em] text-[#F5F3FF]">{value}</p>

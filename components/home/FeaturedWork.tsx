@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { homepageFeaturedWork } from "@/data/homepage";
 import { ScrollReveal } from "@/components/home/ScrollReveal";
+import { formatCampaignMetricWithLabel } from "@/lib/campaign-metrics";
 
 export function FeaturedWork() {
   if (homepageFeaturedWork.length === 0) {
@@ -116,12 +117,7 @@ export function FeaturedWork() {
                     ) : null}
                     {work.kind === "campaign" && work.campaign.primaryMetric ? (
                       <p className="mt-5 break-words text-xs font-medium text-marketing-light">
-                        {typeof work.campaign.primaryMetric.numericValue === "number"
-                          ? `${work.campaign.primaryMetric.displayPrefix ?? ""}${work.campaign.primaryMetric.numericValue.toLocaleString("en-CA")}${work.campaign.primaryMetric.displaySuffix ?? ""}`
-                          : work.campaign.primaryMetric.qualitativeDescription}
-                        {work.campaign.primaryMetric.displayLabel
-                          ? ` · ${work.campaign.primaryMetric.displayLabel}`
-                          : ""}
+                        {formatCampaignMetricWithLabel(work.campaign.primaryMetric)}
                       </p>
                     ) : work.kind === "campaign" && work.campaign.channels?.length ? (
                       <p className="mt-5 break-words text-xs text-slate-400">

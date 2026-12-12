@@ -29,11 +29,13 @@ export function MarketingNavigation() {
     const query = window.matchMedia("(min-width: 1024px)");
     const handleChange = (event: MediaQueryListEvent) => {
       if (event.matches) {
-        if (menuRef.current?.contains(document.activeElement) || toggleRef.current === document.activeElement) {
-          setIsOpen(false);
-          toggleRef.current?.blur();
-        } else {
-          setIsOpen(false);
+        const hadMenuFocus = menuRef.current?.contains(document.activeElement) || toggleRef.current === document.activeElement;
+        setIsOpen(false);
+        if (hadMenuFocus) {
+      window.requestAnimationFrame(() => {
+        const brandLink = document.querySelector<HTMLAnchorElement>('nav[aria-label="Marketing portfolio navigation"] > a');
+        brandLink?.focus();
+      });
         }
       }
     };

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { PublicMarketingCampaign } from "@/types/portfolio";
+import { formatCampaignMetric } from "@/lib/campaign-metrics";
 
 interface CampaignCardProps {
   campaign: PublicMarketingCampaign;
@@ -28,9 +29,7 @@ export function CampaignCard({ campaign, headingLevel = "h3" }: CampaignCardProp
         {campaign.outcomes?.find((outcome) => outcome.featuredMetric) ? (() => {
           const metric = campaign.outcomes?.find((outcome) => outcome.featuredMetric);
           if (!metric) return null;
-          const value = typeof metric.numericValue === "number"
-            ? `${metric.displayPrefix ?? ""}${metric.numericValue.toLocaleString("en-CA")}${metric.displaySuffix ?? ""}`
-            : undefined;
+          const value = formatCampaignMetric(metric);
           return value ? (
             <div className="mt-5 border-l border-[#F97316]/60 pl-4">
               <p className="text-3xl font-semibold tracking-[-0.04em] text-[#F5F3FF]">{value}</p>

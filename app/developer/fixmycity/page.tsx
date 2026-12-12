@@ -6,7 +6,7 @@ import { EngineeringCaseStudy } from "@/components/case-study/EngineeringCaseStu
 const study = resolvePublicCaseStudy("fixmycity");
 
 export const metadata: Metadata = study
-  ? { title: `${study.title} Case Study | Samuel Onyenwe`, description: study.seoDescription }
+  ? { title: "FixMyCity — Mobile Application Case Study | Samuel Onyenwe", description: "Explore FixMyCity, an award-recognized academic capstone application built with Flutter and Dart to support structured civic issue reporting." }
   : { title: "Project unavailable | Samuel Onyenwe" };
 
 export default function FixMyCityCaseStudyPage() {
