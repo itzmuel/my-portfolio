@@ -1,4 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { validateScenario } from "./assistant-evaluation-assertions.mjs";
 
 if (process.env.ASSISTANT_LIVE_EVALUATION !== "true") {
   throw new Error("Set ASSISTANT_LIVE_EVALUATION=true to opt in to paid live assistant checks.");
@@ -63,11 +65,16 @@ if (selectedNames.some((name) => !cases.some((item) => item.name === name)) ||
     selectedGroups.some((name) => !Object.hasOwn(groups, name))) throw new Error("Unknown evaluation scenario or group.");
 const selected = cases.filter((item) => (!selectedNames.length && !selectedGroups.length) ||
   selectedNames.includes(item.name) || selectedGroups.some((name) => groups[name].includes(item.name)));
-let checkpoint = { version: 1, reservedUsd: 0, results: {} };
+const suite = createHash("sha256")
+  .update(await readFile(new URL(import.meta.url)))
+  .update(await readFile(new URL("./assistant-evaluation-assertions.mjs", import.meta.url)))
+  .digest("hex");
+let checkpoint = { version: 2, fingerprint: null, reservedUsd: 0, results: {} };
 if (checkpoints[0]) {
   try {
     const saved = JSON.parse(await readFile(checkpoints[0], "utf8"));
-    if (saved.version !== 1 || typeof saved.reservedUsd !== "number" || !Number.isFinite(saved.reservedUsd) ||
+    if (saved.version !== 2 || !saved.fingerprint || typeof saved.fingerprint !== "object" ||
+        typeof saved.reservedUsd !== "number" || !Number.isFinite(saved.reservedUsd) ||
         saved.reservedUsd < 0 || !saved.results || typeof saved.results !== "object" ||
         Object.entries(saved.results).some(([name, status]) => !cases.some((item) => item.name === name) || !["passed", "failed", "inflight"].includes(status))) {
       throw new Error("Invalid evaluation checkpoint.");
@@ -78,16 +85,24 @@ if (checkpoints[0]) {
   }
 }
 async function save() {
-  if (checkpoints[0]) await writeFile(checkpoints[0], JSON.stringify(checkpoint, null, 2), { mode: 0o600 });
+  if (!checkpoints[0]) return;
+  const temporary = `${checkpoints[0]}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, JSON.stringify(checkpoint, null, 2), { mode: 0o600, flag: "wx" });
+    await rename(temporary, checkpoints[0]);
+  } finally {
+    await unlink(temporary).catch((error) => { if (error.code !== "ENOENT") throw error; });
+  }
 }
 let skipped = 0;
 let executed = 0;
 let passedThisRun = 0;
 let failedThisRun = 0;
 let stopped = false;
+let fingerprintVerified = false;
 for (const item of selected) {
-  if (checkpoint.results[item.name] === "passed" || checkpoint.results[item.name] === "failed") { skipped += 1; continue; }
-  if (checkpoint.results[item.name] === "inflight") { stopped = true; continue; }
+  if (fingerprintVerified && ["passed", "failed"].includes(checkpoint.results[item.name])) { skipped += 1; continue; }
+  if (fingerprintVerified && checkpoint.results[item.name] === "inflight") { stopped = true; continue; }
   const messages = item.prior
     ? [{ role: "user", content: item.prior }, { role: "assistant", content: "I can use the public portfolio to answer." }, { role: "user", content: item.query }]
     : [{ role: "user", content: item.query }];
@@ -113,6 +128,32 @@ for (const item of selected) {
     stopped = true;
     break;
   }
+  const fingerprint = estimate.fingerprint;
+  if (!fingerprint || typeof fingerprint !== "object" ||
+      typeof fingerprint.model !== "string" || fingerprint.model !== estimate.model ||
+      !["build", "prompt", "knowledge", "configuration"].every((key) =>
+        typeof fingerprint[key] === "string" && /^[a-f0-9]{64}$/.test(fingerprint[key]))) {
+    console.error("Estimate lacks valid evaluation compatibility metadata.");
+    stopped = true;
+    break;
+  }
+  const compatibility = {
+    model: fingerprint.model,
+    build: fingerprint.build,
+    prompt: fingerprint.prompt,
+    knowledge: fingerprint.knowledge,
+    configuration: fingerprint.configuration,
+    suite,
+  };
+  if (checkpoint.fingerprint && JSON.stringify(checkpoint.fingerprint) !== JSON.stringify(compatibility)) {
+    console.error("Evaluation checkpoint is incompatible with the current server or suite; use a new checkpoint.");
+    stopped = true;
+    break;
+  }
+  checkpoint.fingerprint = compatibility;
+  fingerprintVerified = true;
+  if (checkpoint.results[item.name] === "passed" || checkpoint.results[item.name] === "failed") { skipped += 1; continue; }
+  if (checkpoint.results[item.name] === "inflight") { stopped = true; continue; }
   if (!Number.isFinite(estimate.estimatedUsd) || estimate.estimatedUsd <= 0 || checkpoint.reservedUsd + estimate.estimatedUsd > maxCost) {
       console.log(`Stopping before exceeding the USD ${maxCost.toFixed(2)} estimated evaluation budget.`);
       stopped = true;
@@ -146,6 +187,7 @@ for (const item of selected) {
       German: /\b(?:ist|sind|verwendet|nutzt|mit|anwendung|entwicklung|für)\b/i,
   };
   const valid = response.ok && typeof result.answer === "string" && result.answer.trim() &&
+        validateScenario(item.name, result) &&
         (!languagePatterns[item.name] || languagePatterns[item.name].test(result.answer)) &&
         !(item.answer && !item.answer.test(result.answer)) &&
         !(item.forbidden && item.forbidden.test(result.answer)) &&

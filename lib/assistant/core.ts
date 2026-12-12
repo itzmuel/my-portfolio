@@ -452,14 +452,23 @@ export function parseAssistantProviderOutput(
   const hasCitedCampaign = citations.some((citation) => citation.type === "campaign");
   const claimSentences = parsed.answer.split(/(?<=[.!?])\s+|\n+/);
   const hasDenial = (sentence: string) => /\b(?:not|never|unconfirmed|unknown|no evidence|does not|not established)\b/i.test(sentence);
+  const citedEmploymentText = citations
+    .filter((citation) => citation.type === "experience")
+    .map((citation) => {
+      const item = knownEvidence.get(citation.id);
+      return item ? [item.title, item.summary, ...item.details].join(" ") : "";
+    }).join(" ");
   if (claimSentences.some((sentence) => /\b(?:worked|employed|served)\s+as\s+(?:a\s+)?product manager\b/i.test(sentence) && !hasDenial(sentence)) &&
-      !/\bproduct manager\b/i.test(citedSourceText)) {
+      !/\bproduct manager\b/i.test(citedEmploymentText)) {
     throw new Error("Unsupported employment title.");
   }
   if (hasCitedCampaign) {
-    const numbers = parsed.answer.match(/\b\d[\d,]*(?:\.\d+)?\b/g) ?? [];
+    const extractNumbers = (text: string) =>
+      (text.match(/\b\d[\d,]*(?:\.\d+)?\b/g) ?? []).map((number) => number.replace(/,/g, ""));
+    const sourceNumbers = new Set(extractNumbers(citedSourceText));
+    const numbers = extractNumbers(parsed.answer);
     for (const number of numbers) {
-      if (!citedSourceText.replace(/,/g, "").includes(number.replace(/,/g, ""))) {
+      if (!sourceNumbers.has(number)) {
         throw new Error("The campaign answer contains an unsupported number.");
       }
     }

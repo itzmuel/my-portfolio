@@ -14,6 +14,7 @@ import { openAIAssistantProvider } from "@/lib/assistant/provider";
 import { executeAssistantRequest, prepareAssistantRequest } from "@/lib/assistant/service";
 import { getEligibleStaticResumeVariants } from "@/lib/resume-variants";
 import { authorizeEvaluationEstimate, EVALUATION_REQUEST_BYTES, reserveEvaluationEstimate } from "@/lib/assistant/evaluation-access";
+import { getEvaluationFingerprint } from "@/lib/assistant/evaluation-fingerprint";
 
 export const runtime = "nodejs";
 
@@ -126,11 +127,19 @@ export async function POST(request: Request) {
     schema: getAssistantOutputSchema(parsedRequest.mode),
   })).length + 2_048;
   if (isEstimate) {
+    let fingerprint;
+    try {
+      fingerprint = await getEvaluationFingerprint(assistantKnowledge, configuration.model);
+    } catch (error) {
+      console.error("Dual Edge evaluation fingerprint failed.", error instanceof Error ? error.name : "UnknownError");
+      return jsonResponse({ error: "Evaluation metadata could not be prepared." }, 500);
+    }
     return jsonResponse({
       estimatedUsd: estimateAssistantCost(inputBytes, ASSISTANT_OUTPUT_TOKENS[parsedRequest.mode], prices.inputPrice, prices.outputPrice),
       inputBytes,
       outputTokens: ASSISTANT_OUTPUT_TOKENS[parsedRequest.mode],
       model: configuration.model,
+      fingerprint,
     }, 200);
   }
   const budget = reserveAssistantBudget(inputBytes, Date.now(), {
