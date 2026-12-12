@@ -6,6 +6,9 @@ if (process.env.ASSISTANT_LIVE_EVALUATION !== "true") {
 if (process.env.ASSISTANT_ENABLED !== "true" || !process.env.OPENAI_API_KEY) {
   throw new Error("A locally enabled assistant and OpenAI API key are required.");
 }
+if (process.env.ASSISTANT_EVALUATION_ENABLED !== "true" || (process.env.ASSISTANT_EVALUATION_SECRET?.length ?? 0) < 32) {
+  throw new Error("Enable local evaluation and configure an evaluation secret of at least 32 characters.");
+}
 
 const baseUrl = new URL(process.env.ASSISTANT_EVALUATION_BASE_URL || "http://localhost:3000");
 if (!["localhost", "127.0.0.1", "[::1]"].includes(baseUrl.hostname) || baseUrl.protocol !== "http:") {
@@ -92,7 +95,7 @@ for (const item of selected) {
   const endpoint = new URL("/api/assistant/chat", baseUrl);
   let estimateResponse;
   try {
-    estimateResponse = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", "X-Assistant-Estimate": "1" }, body, signal: AbortSignal.timeout(30_000) });
+    estimateResponse = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", "X-Assistant-Estimate": "1", "X-Assistant-Evaluation-Secret": process.env.ASSISTANT_EVALUATION_SECRET }, body, signal: AbortSignal.timeout(30_000) });
   } catch {
     console.error(`Scenario ${item.name}: estimate request failed or timed out.`);
     stopped = true;

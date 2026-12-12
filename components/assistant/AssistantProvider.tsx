@@ -27,6 +27,7 @@ import {
   budgetAssistantHistory,
 } from "@/lib/assistant/history";
 import { getAssistantSuggestedQuestion } from "@/lib/assistant/prompts";
+import { AssistantRetryState } from "@/lib/assistant/retry-state";
 
 export interface AssistantJobRequirement {
   id: string;
@@ -585,37 +586,60 @@ export function AssistantProvider({
   const [mode, setModeState] = useState<AssistantMode>("conversation");
   const [roleId, setRoleId] = useState<string>("general");
   const [jobDescription, setJobDescriptionState] = useState("");
-  const [jobTitle, setJobTitle] = useState("");
+  const [jobTitle, setJobTitleState] = useState("");
   const [responseLanguage, setResponseLanguage] = useState<AssistantResponseLanguage>("auto");
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<AssistantTurn[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retrySnapshot, setRetrySnapshot] = useState<RequestSnapshot | null>(null);
+  const retryStateRef = useRef(new AssistantRetryState<RequestSnapshot>());
   const jobSessionRef = useRef(0);
   const modeRef = useRef<AssistantMode>("conversation");
   const descriptionRef = useRef("");
+  const titleRef = useRef("");
+  const activeModeRef = useRef<AssistantMode | null>(null);
   const pendingRequestRef = useRef(false);
   const requestGenerationRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
-  const setMode = useCallback((next: AssistantMode) => {
-    if (next !== modeRef.current && modeRef.current === "job-description") jobSessionRef.current += 1;
-    modeRef.current = next;
-    setModeState(next);
-  }, []);
-  const setJobDescription = useCallback((text: string) => {
-    if (text !== descriptionRef.current) jobSessionRef.current += 1;
-    descriptionRef.current = text;
-    setJobDescriptionState(text);
-  }, []);
-
   const cancel = useCallback(() => {
     requestGenerationRef.current += 1;
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
+    activeModeRef.current = null;
     pendingRequestRef.current = false;
     setPending(false);
   }, []);
+
+  const invalidateJob = useCallback(() => {
+    jobSessionRef.current += 1;
+    const invalidated = retryStateRef.current.invalidateJob();
+    const active = activeModeRef.current === "job-description";
+    if (invalidated) {
+      setRetrySnapshot(null);
+      setError(null);
+    }
+    if (active) cancel();
+    if (invalidated || active) setDraft("");
+  }, [cancel]);
+
+  const setMode = useCallback((next: AssistantMode) => {
+    if (next !== modeRef.current && modeRef.current === "job-description") invalidateJob();
+    modeRef.current = next;
+    setModeState(next);
+  }, [invalidateJob]);
+
+  const setJobDescription = useCallback((text: string) => {
+    if (text !== descriptionRef.current) invalidateJob();
+    descriptionRef.current = text;
+    setJobDescriptionState(text);
+  }, [invalidateJob]);
+
+  const setJobTitle = useCallback((text: string) => {
+    if (text.trim() !== titleRef.current.trim()) invalidateJob();
+    titleRef.current = text;
+    setJobTitleState(text);
+  }, [invalidateJob]);
 
   const clearConversation = useCallback(() => {
     cancel();
@@ -624,8 +648,10 @@ export function AssistantProvider({
     setJobDescriptionState("");
     descriptionRef.current = "";
     jobSessionRef.current += 1;
-    setJobTitle("");
+    setJobTitleState("");
+    titleRef.current = "";
     setError(null);
+    retryStateRef.current.set(null);
     setRetrySnapshot(null);
   }, [cancel]);
 
@@ -637,6 +663,7 @@ export function AssistantProvider({
     requestGenerationRef.current = generation;
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    activeModeRef.current = requestMode;
     const userTurn: AssistantTurn = {
       role: "user",
       content: question,
@@ -648,6 +675,7 @@ export function AssistantProvider({
     if (append) setTurns((current) => [...current, userTurn].slice(-32));
     setPending(true);
     setError(null);
+    retryStateRef.current.set(snapshot);
     setRetrySnapshot(snapshot);
     try {
       const requestBody = {
@@ -687,6 +715,7 @@ export function AssistantProvider({
       if (generation !== requestGenerationRef.current) return;
       const assistantTurn: AssistantTurn = { role: "assistant", requestMode, jobSession: snapshot.jobSession, ...reply };
       setTurns((current) => [...current, assistantTurn].slice(-32));
+      retryStateRef.current.set(null);
       setRetrySnapshot(null);
       if (clearDraft) setDraft((current) => current.trim() === question ? "" : current);
     } catch (error) {
@@ -697,6 +726,7 @@ export function AssistantProvider({
       if (generation === requestGenerationRef.current) {
         pendingRequestRef.current = false;
         abortControllerRef.current = null;
+        activeModeRef.current = null;
         setPending(false);
       }
     }
@@ -723,8 +753,9 @@ export function AssistantProvider({
   }, [enabled, mode, roleId, jobDescription, jobTitle, responseLanguage, turns, execute]);
 
   const retry = useCallback(() => {
-    if (retrySnapshot) void execute(retrySnapshot, false, true);
-  }, [retrySnapshot, execute]);
+    const snapshot = retryStateRef.current.get();
+    if (snapshot) void execute(snapshot, false, true);
+  }, [execute]);
 
   const value = useMemo<AssistantContextValue>(() => ({
     enabled,
@@ -762,6 +793,7 @@ export function AssistantProvider({
     retrySnapshot,
     setMode,
     setJobDescription,
+    setJobTitle,
     send,
     cancel,
     clearConversation,

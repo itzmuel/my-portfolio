@@ -13,6 +13,7 @@ import {
 import { openAIAssistantProvider } from "@/lib/assistant/provider";
 import { executeAssistantRequest, prepareAssistantRequest } from "@/lib/assistant/service";
 import { getEligibleStaticResumeVariants } from "@/lib/resume-variants";
+import { authorizeEvaluationEstimate, EVALUATION_REQUEST_BYTES, reserveEvaluationEstimate } from "@/lib/assistant/evaluation-access";
 
 export const runtime = "nodejs";
 
@@ -65,6 +66,10 @@ export async function POST(request: Request) {
     }, 503);
   }
 
+  const isEstimate = request.headers.get("x-assistant-estimate") === "1";
+  if (isEstimate && !authorizeEvaluationEstimate(request.headers.get("x-assistant-evaluation-secret"))) {
+    return jsonResponse({ error: "Evaluation estimates are unavailable." }, 403);
+  }
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) {
     return jsonResponse({ error: "Cross-origin requests are not accepted." }, 403);
@@ -72,14 +77,20 @@ export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     return jsonResponse({ error: "Send a JSON request." }, 415);
   }
+  const maximumBytes = isEstimate ? EVALUATION_REQUEST_BYTES : ASSISTANT_LIMITS.requestBytes;
   const declaredLength = Number(request.headers.get("content-length") ?? 0);
-  if (declaredLength > ASSISTANT_LIMITS.requestBytes) {
+  if (declaredLength > maximumBytes) {
     return jsonResponse({ error: "The request is too large." }, 413);
+  }
+
+  if (isEstimate) {
+    const retryAfter = reserveEvaluationEstimate();
+    if (retryAfter !== null) return jsonResponse({ error: "Evaluation estimate limit reached." }, 429, retryAfter);
   }
 
   let bodyRead: Awaited<ReturnType<typeof readLimitedBody>>;
   try {
-    bodyRead = await readLimitedBody(request, ASSISTANT_LIMITS.requestBytes);
+    bodyRead = await readLimitedBody(request, maximumBytes);
   } catch {
     return jsonResponse({ error: "The request body could not be read." }, 400);
   }
@@ -114,7 +125,7 @@ export async function POST(request: Request) {
     input: prepared.input,
     schema: getAssistantOutputSchema(parsedRequest.mode),
   })).length + 2_048;
-  if (request.headers.get("x-assistant-estimate") === "1") {
+  if (isEstimate) {
     return jsonResponse({
       estimatedUsd: estimateAssistantCost(inputBytes, ASSISTANT_OUTPUT_TOKENS[parsedRequest.mode], prices.inputPrice, prices.outputPrice),
       inputBytes,
