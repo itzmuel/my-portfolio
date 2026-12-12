@@ -66,6 +66,7 @@ export function HomeContact() {
           label=""
           tone="developer"
           links={[
+            { label: "About", href: "/about" },
             { label: "Developer", href: "/developer" },
             { label: "Marketing", href: "/marketing" },
           ]}

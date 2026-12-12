@@ -37,7 +37,7 @@ export function MarketingCaseStudy({ study }: { study: PublicCaseStudyRecord }) 
           <div className="min-w-0">
             {study.sections.map((section, index) => {
               const metricOutcomes = section.type === "metrics"
-                ? campaign.outcomes?.filter((outcome) => section.outcomeIds.includes(outcome.id) && outcome.featuredMetric)
+                ? campaign.outcomes?.filter((outcome) => section.outcomeIds.includes(outcome.id))
                 : undefined;
               return <CaseStudySection key={section.id} section={section} index={index} metricOutcomes={metricOutcomes} />;
             })}
@@ -47,7 +47,7 @@ export function MarketingCaseStudy({ study }: { study: PublicCaseStudyRecord }) 
       </main>
       <footer className="bg-marketing-bg px-6 text-marketing-foreground">
         <div className="site-container">
-          <SiteFooter label="Marketing Case Study" tone="marketing" links={[{ label: "Marketing portfolio", href: "/marketing" }, { label: "Home", href: "/" }]} />
+          <SiteFooter label="Marketing Case Study" tone="marketing" links={[{ label: "About", href: "/about" }, { label: "Marketing portfolio", href: "/marketing" }, { label: "Home", href: "/" }]} />
         </div>
       </footer>
     </>

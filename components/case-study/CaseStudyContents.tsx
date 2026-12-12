@@ -1,4 +1,4 @@
-﻿import type { CaseStudySection } from "@/types/case-study";
+import type { CaseStudySection } from "@/types/case-study";
 
 export function CaseStudyContents({ sections }: { sections: readonly CaseStudySection[] }) {
   return (

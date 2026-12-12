@@ -27,7 +27,7 @@ export function MarketingExperience() {
           <div className="grid gap-4">
             {experience.map((record) => (
               <article key={record.id} className="min-w-0 rounded-2xl border border-white/10 bg-[#211831]/70 p-[16px] sm:p-[24px]">
-                <p className="break-words text-xs uppercase tracking-[0.16em] text-[#F97316]">{record.organization} · {[record.startDate, record.endDate].filter(Boolean).join(" – ")}</p>
+                <p className="break-words text-xs uppercase tracking-[0.16em] text-[#F97316]">{record.organization} Â· {[record.startDate, record.endDate].filter(Boolean).join(" â€“ ")}</p>
                 <h3 className="mt-3 break-words text-2xl font-semibold text-[#F5F3FF]">{record.role}</h3>
                 {record.summary ? <p className="mt-4 break-words text-sm leading-7 text-[#C8BCE5]">{record.summary}</p> : null}
                 {record.responsibilities?.length ? (
@@ -37,7 +37,7 @@ export function MarketingExperience() {
                 ) : null}
                 {record.associatedCampaignIds?.length ? (
                   <p className="mt-5 text-xs uppercase tracking-[0.12em] text-[#A78BFA]">
-                    Campaigns: {record.associatedCampaignIds.map((id) => publicMarketingCampaigns.find((campaign) => campaign.id === id)?.title ?? id).join(" · ")}
+                    Campaigns: {record.associatedCampaignIds.map((id) => publicMarketingCampaigns.find((campaign) => campaign.id === id)?.title ?? id).join(" Â· ")}
                   </p>
                 ) : null}
               </article>
@@ -45,7 +45,7 @@ export function MarketingExperience() {
           </div>
           {education ? (
             <article className="min-w-0 rounded-2xl border border-[#A78BFA]/25 bg-[#211831]/55 p-[16px] sm:p-[24px]">
-              <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#A78BFA]">Education</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#A78BFA]">Education</p>
               <h3 className="mt-4 break-words text-2xl font-semibold text-[#F5F3FF]">{education.qualification}</h3>
               <p className="mt-3 break-words text-sm text-[#C8BCE5]">{education.institution}</p>
             </article>

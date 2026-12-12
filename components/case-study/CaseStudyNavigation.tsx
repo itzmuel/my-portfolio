@@ -17,11 +17,13 @@ export function CaseStudyNavigation({ discipline, title }: CaseStudyNavigationPr
   const links = engineering
     ? [
         { label: "Home", href: "/" },
+        { label: "About", href: "/about" },
         { label: "Developer portfolio", href: "/developer" },
         { label: "All projects", href: "/developer/projects" },
       ]
     : [
         { label: "Home", href: "/" },
+        { label: "About", href: "/about" },
         { label: "Marketing portfolio", href: "/marketing" },
         { label: "Selected campaigns", href: "/marketing#work" },
       ];
@@ -71,7 +73,7 @@ export function CaseStudyNavigation({ discipline, title }: CaseStudyNavigationPr
           aria-controls="case-study-mobile-menu"
           onClick={() => setOpen((value) => !value)}
         >
-          <span aria-hidden="true">{open ? "×" : "="}</span>
+          <span aria-hidden="true">{open ? "Ã—" : "="}</span>
         </button>
       </nav>
       <div ref={menuRef} id="case-study-mobile-menu" hidden={!open} className="border-t border-white/10 lg:hidden">

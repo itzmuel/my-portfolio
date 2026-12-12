@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { portfolioProfile } from "@/data/profile";
 
 const baseLinks = [
+  { label: "About", href: "/about" },
   { label: "Work", href: "#work" },
   { label: "Capabilities", href: "#capabilities" },
   { label: "Skills", href: "#skills" },
@@ -39,7 +40,7 @@ export function DeveloperNavigation({ hasPublicCredentials }: DeveloperNavigatio
   const brandLinkRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
-    const desktopQuery = window.matchMedia("(min-width: 768px)");
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
     const closeMenuOnDesktop = (event: MediaQueryListEvent) => {
       if (
         event.matches &&
@@ -83,7 +84,7 @@ export function DeveloperNavigation({ hasPublicCredentials }: DeveloperNavigatio
           </span>
         </Link>
 
-        <div className="hidden items-center gap-7 text-sm text-slate-300 md:flex">
+        <div className="hidden items-center gap-5 text-sm text-slate-300 lg:flex">
           {links.map((link) => (
             <a
               key={link.href}
@@ -98,7 +99,7 @@ export function DeveloperNavigation({ hasPublicCredentials }: DeveloperNavigatio
         <button
           ref={menuToggleRef}
           type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/15 text-white transition-colors hover:bg-white/8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer md:hidden"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/15 text-white transition-colors hover:bg-white/8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer lg:hidden"
           aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
           aria-expanded={isMenuOpen}
           aria-controls="developer-mobile-menu"
@@ -126,7 +127,7 @@ export function DeveloperNavigation({ hasPublicCredentials }: DeveloperNavigatio
         ref={menuRef}
         id="developer-mobile-menu"
         hidden={!isMenuOpen}
-        className="border-t border-white/10 bg-background md:hidden"
+        className="border-t border-white/10 bg-background lg:hidden"
       >
         <div className="site-container flex flex-col py-2">
           {links.map((link) => (

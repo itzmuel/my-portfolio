@@ -18,11 +18,6 @@ export const metadata: Metadata = {
   title: `${portfolioProfile.name} | Portfolio`,
   description:
     "Interactive portfolio for Samuel Onyenwe spanning software development and marketing strategy.",
-  icons: {
-    icon: "/images/projects/fixmycity/logo.png",
-    shortcut: "/images/projects/fixmycity/logo.png",
-    apple: "/images/projects/fixmycity/logo.png",
-  },
 };
 
 export default function RootLayout({

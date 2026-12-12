@@ -69,6 +69,13 @@ export function PersonalHero() {
               →
             </span>
           </Link>
+          <Link
+            href="/about"
+            className="group ml-5 inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-slate-300 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer"
+          >
+            Get to know me
+            <span aria-hidden="true" className="text-developer-light">→</span>
+          </Link>
         </motion.div>
       </div>
     </section>

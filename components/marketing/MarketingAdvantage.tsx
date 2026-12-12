@@ -13,19 +13,22 @@ export function MarketingAdvantage() {
         </div>
         <div className="mt-10 grid gap-5 md:grid-cols-2">
           <div className="rounded-2xl border border-[#A78BFA]/25 bg-[#211831]/55 p-[16px] sm:p-[24px]">
-            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#A78BFA]">Marketing mindset</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#A78BFA]">Marketing mindset</p>
             <ul className="mt-5 flex flex-wrap gap-3 text-sm text-[#F5F3FF]">
               {["Audience understanding", "Positioning", "Brand strategy", "Commercial objectives"].map((item) => <li key={item} className="max-w-full break-words border-l border-[#F97316]/60 pl-3">{item}</li>)}
             </ul>
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#211831]/55 p-[16px] sm:p-[24px]">
-            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#A78BFA]">Engineering mindset</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#A78BFA]">Engineering mindset</p>
             <ul className="mt-5 flex flex-wrap gap-3 text-sm text-[#F5F3FF]">
               {["Digital products", "Web applications", "Mobile development", "Business automation"].map((item) => <li key={item} className="max-w-full break-words border-l border-[#8B5CF6]/70 pl-3">{item}</li>)}
             </ul>
           </div>
         </div>
-        <Link href="/developer" className="mt-8 inline-flex min-h-12 items-center rounded-lg border border-[#A78BFA]/35 px-5 text-sm font-semibold text-[#F5F3FF] hover:bg-[#8B5CF6]/12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-marketing-light">View the Developer portfolio <span aria-hidden="true" className="ml-2">→</span></Link>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link href="/developer" className="inline-flex min-h-12 items-center rounded-lg border border-[#A78BFA]/35 px-5 text-sm font-semibold text-[#F5F3FF] hover:bg-[#8B5CF6]/12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-marketing-light">View the Developer portfolio <span aria-hidden="true" className="ml-2">â†’</span></Link>
+          <Link href="/about" className="inline-flex min-h-12 items-center rounded-lg px-5 text-sm font-semibold text-[#A78BFA] hover:text-[#F5F3FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-marketing-light">More about my background <span aria-hidden="true" className="ml-2">â†’</span></Link>
+        </div>
       </div>
     </section>
   );

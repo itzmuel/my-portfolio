@@ -10,7 +10,7 @@ const navigationLinks = [
     label: "Work",
     href: homepageFeaturedWork.length > 0 ? "#work" : "/developer/projects",
   },
-  { label: "About", href: "#about" },
+  { label: "About", href: "/about" },
   { label: "Contact", href: "#contact" },
 ] as const;
 

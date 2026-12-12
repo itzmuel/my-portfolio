@@ -70,7 +70,7 @@ export function DeveloperContact() {
         <SiteFooter
           label="Developer Portfolio"
           tone="developer"
-          links={[{ label: "Back to top", href: "#top" }]}
+          links={[{ label: "About", href: "/about" }, { label: "Back to top", href: "#top" }]}
         />
       </div>
     </footer>

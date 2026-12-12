@@ -12,7 +12,7 @@ export const fixMyCityCaseStudy: CaseStudyRecord = {
   overview:
     "FixMyCity is an academic capstone application designed to provide community members with a structured way to report local infrastructure concerns, submit supporting information and follow the progress of their reports.",
   seoDescription:
-    "Explore FixMyCity, an academic Flutter mobile app for structured civic issue reporting.",
+    "Explore FixMyCity, an award-recognized academic capstone application built with Flutter and Dart to support structured civic issue reporting.",
   relatedIds: ["fixmycity-admin"],
   sections: [
     {
@@ -72,6 +72,7 @@ export const fixMyCityCaseStudy: CaseStudyRecord = {
       eyebrow: "05 / Architecture",
       heading: "Application architecture",
       type: "architecture",
+      diagram: "fixmycity-architecture",
       groups: [
         { title: "Mobile interface", items: ["Flutter", "Dart", "go_router"] },
         { title: "Application services", items: ["Authentication", "Report services", "Location services", "Image selection"] },

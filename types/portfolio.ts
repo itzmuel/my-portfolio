@@ -62,8 +62,11 @@ export interface TechnologyGroup {
 export interface PortfolioProfile {
   name: string;
   role: string;
+  professionalIdentity?: readonly string[];
   summary: string;
   email: string;
+  publicLocation?: string;
+  portrait?: { src: string; alt: string };
   links: {
     github: string;
     linkedin: string;
@@ -185,6 +188,35 @@ export interface RecruiterSkillFocus {
   label: string;
   items: readonly string[];
   verificationStatus: VerificationStatus;
+}
+
+export interface WorkingPhilosophyPrinciple {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface CrossDisciplinaryStrength {
+  id: string;
+  title: string;
+  description: string;
+  href?: string;
+}
+
+export interface AboutProfileContent {
+  eyebrow: string;
+  headline: string;
+  introduction: string;
+  primaryCta: { label: string; href: string };
+  secondaryCta: { label: string; href: string };
+  supportingLabel: string;
+  story: { eyebrow: string; heading: string; paragraphs: readonly string[] };
+  philosophyHeading: string;
+  philosophy: readonly WorkingPhilosophyPrinciple[];
+  strengthsHeading: string;
+  strengths: readonly CrossDisciplinaryStrength[];
+  featuredProjectIds: readonly string[];
+  featuredCampaignIds: readonly string[];
 }
 
 export interface MarketingCapability {

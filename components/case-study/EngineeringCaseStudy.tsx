@@ -19,7 +19,7 @@ export function EngineeringCaseStudy({ study }: { study: PublicCaseStudyRecord }
     ...(recognition ? [{ label: "Recognition", value: recognition.title }] : []),
     ...(project.category ? [{ label: "Category", value: project.category }] : []),
     ...(project.technologies?.length
-      ? [{ label: "Technology", value: project.technologies.join(" · ") }]
+      ? [{ label: "Technology", value: project.technologies.join(" Â· ") }]
       : []),
   ];
 
@@ -33,24 +33,15 @@ export function EngineeringCaseStudy({ study }: { study: PublicCaseStudyRecord }
           backLabel="Back to project gallery"
           metadata={metadata}
           repositoryUrl={project.repository}
-          heroMedia={project.screenshots?.find((shot) => shot.title === "Home dashboard")}
+          heroMedia={project.screenshots?.[0]}
         />
         <div className="site-container grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
           <CaseStudyContents sections={study.sections} />
           <div className="min-w-0">
             {study.sections.map((section, index) => {
               if (section.type === "gallery") {
-                if (!project.screenshots?.length) return null;
-                const renderedSection = {
-                  ...section,
-                  items: project.screenshots.map((shot) => ({
-                    src: shot.src,
-                    alt: shot.alt,
-                    title: shot.title,
-                    description: shot.description,
-                  })),
-                };
-                return <CaseStudySection key={section.id} section={renderedSection} index={index} />;
+                if (!section.items.length) return null;
+                return <CaseStudySection key={section.id} section={section} index={index} />;
               }
               const renderedSection = section.type === "recognition" && recognition
                 ? { ...section, title: recognition.title, description: recognition.description ?? "" }
@@ -63,7 +54,7 @@ export function EngineeringCaseStudy({ study }: { study: PublicCaseStudyRecord }
       </main>
       <footer className="bg-background px-6">
         <div className="site-container">
-          <SiteFooter label="Developer Case Study" tone="developer" links={[{ label: "Developer portfolio", href: "/developer" }, { label: "All projects", href: "/developer/projects" }]} />
+          <SiteFooter label="Developer Case Study" tone="developer" links={[{ label: "About", href: "/about" }, { label: "Developer portfolio", href: "/developer" }, { label: "All projects", href: "/developer/projects" }]} />
         </div>
       </footer>
     </>

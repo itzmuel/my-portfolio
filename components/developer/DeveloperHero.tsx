@@ -39,6 +39,12 @@ export function DeveloperHero() {
               Explore selected work
               <span aria-hidden="true" className="ml-2">↘</span>
             </Link>
+            <Link
+              href="/about"
+              className="site-button max-w-full whitespace-normal break-words border border-white/15 bg-white/5 text-white hover:bg-white/10"
+            >
+              More about my background
+            </Link>
             <a
               href={`mailto:${portfolioProfile.email}`}
               className="site-button max-w-full whitespace-normal break-words border border-white/15 bg-white/5 text-white hover:bg-white/10"
