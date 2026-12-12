@@ -77,6 +77,17 @@ export type BudgetResult =
   | { allowed: true; release: () => void }
   | { allowed: false; retryAfterSeconds: number };
 
+export function estimateAssistantCost(
+  inputBytes: number,
+  outputTokens: number,
+  inputPrice: number,
+  outputPrice: number,
+  config: AssistantDevelopmentBudget = getAssistantDevelopmentBudget(),
+): number {
+  return (inputBytes * Math.max(inputPrice, config.inputUsdPerMillion) +
+    outputTokens * Math.max(outputPrice, config.outputUsdPerMillion)) / 1_000_000;
+}
+
 export function reserveAssistantBudget(
   inputCharacters: number,
   now = Date.now(),
@@ -98,10 +109,7 @@ export function reserveAssistantBudget(
     state.actualOutputTokens = 0;
   }
 
-  const estimatedCost = (
-    inputCharacters * Math.max(options.inputPrice ?? 0, config.inputUsdPerMillion) +
-    (options.outputTokens ?? 1_500) * Math.max(options.outputPrice ?? 0, config.outputUsdPerMillion)
-  ) / 1_000_000;
+  const estimatedCost = estimateAssistantCost(inputCharacters, options.outputTokens ?? 1_500, options.inputPrice ?? 0, options.outputPrice ?? 0, config);
   const dailyLimit = state.requestsToday >= config.requestsPerDay ||
     state.inputCharactersToday + inputCharacters > config.inputCharactersPerDay ||
     state.estimatedCostTodayUsd + estimatedCost > config.estimatedCostPerDayUsd;

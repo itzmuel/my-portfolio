@@ -1,13 +1,14 @@
 import "server-only";
 
 import { ASSISTANT_MODELS, getAssistantConfiguration } from "@/lib/assistant/config";
-import { recordAssistantUsage, reserveAssistantBudget } from "@/lib/assistant/limits";
+import { estimateAssistantCost, recordAssistantUsage, reserveAssistantBudget } from "@/lib/assistant/limits";
 import { assistantKnowledge } from "@/lib/assistant/knowledge";
 import {
   isPublicRoleId,
   parseAssistantRequest,
   ASSISTANT_LIMITS,
   ASSISTANT_OUTPUT_TOKENS,
+  getAssistantOutputSchema,
 } from "@/lib/assistant/core";
 import { openAIAssistantProvider } from "@/lib/assistant/provider";
 import { executeAssistantRequest, prepareAssistantRequest } from "@/lib/assistant/service";
@@ -107,7 +108,20 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "The public portfolio context could not be prepared." }, 500);
   }
   const prices = ASSISTANT_MODELS[configuration.model];
-  const inputBytes = new TextEncoder().encode(prepared.input + prepared.instructions).length;
+  const inputBytes = new TextEncoder().encode(JSON.stringify({
+    model: configuration.model,
+    instructions: prepared.instructions,
+    input: prepared.input,
+    schema: getAssistantOutputSchema(parsedRequest.mode),
+  })).length + 2_048;
+  if (request.headers.get("x-assistant-estimate") === "1") {
+    return jsonResponse({
+      estimatedUsd: estimateAssistantCost(inputBytes, ASSISTANT_OUTPUT_TOKENS[parsedRequest.mode], prices.inputPrice, prices.outputPrice),
+      inputBytes,
+      outputTokens: ASSISTANT_OUTPUT_TOKENS[parsedRequest.mode],
+      model: configuration.model,
+    }, 200);
+  }
   const budget = reserveAssistantBudget(inputBytes, Date.now(), {
     outputTokens: ASSISTANT_OUTPUT_TOKENS[parsedRequest.mode],
     inputPrice: prices.inputPrice,

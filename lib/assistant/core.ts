@@ -173,13 +173,25 @@ const roleAliases: Readonly<Partial<Record<RecruiterRoleId, readonly string[]>>>
 
 export function resolveAssistantRoles(knowledge: AssistantKnowledge, request: AssistantRequest): AssistantRole[] {
   const currentQuestion = request.messages.at(-1)?.content.toLocaleLowerCase() ?? "";
-  const matches = knowledge.roles.filter((role) => {
-    if (role.id === "general") return false;
-    return currentQuestion.includes(role.id) ||
-      currentQuestion.includes(role.title.toLocaleLowerCase()) ||
-      (roleAliases[role.id] ?? []).some((alias) => currentQuestion.includes(alias));
-  });
+  const findRoles = (text: string) => knowledge.roles.filter((role) => role.id !== "general" && (
+    text.includes(role.id) || text.includes(role.title.toLocaleLowerCase()) ||
+    (roleAliases[role.id] ?? []).some((alias) => text.includes(alias))
+  ));
+  const matches = findRoles(currentQuestion);
   if (matches.length) return matches;
+  if (request.mode === "job-description") {
+    const jobMatches = findRoles((request.jobTitle ?? "").toLocaleLowerCase());
+    if (jobMatches.length) return jobMatches;
+    const descriptionMatches = findRoles(request.jobDescription.toLocaleLowerCase());
+    if (descriptionMatches.length === 1) return descriptionMatches;
+  }
+  if (/\b(his|her|that|this|those|instead|same|its|it|cv|resume|résumé)\b/i.test(currentQuestion)) {
+    const recent = request.messages.slice(0, -1).filter((message) => message.role === "user").slice(-3).reverse();
+    for (const message of recent) {
+      const priorMatches = findRoles(message.content.toLocaleLowerCase());
+      if (priorMatches.length) return priorMatches;
+    }
+  }
   const selected = knowledge.roles.find((role) => role.id === request.roleId);
   if (!selected) throw new Error("The requested public role profile is unavailable.");
   return [selected];
@@ -224,7 +236,7 @@ export function retrieveAssistantContext(
   const latest = request.messages.at(-1)?.content ?? "";
   const precedingUser = request.messages.slice(0, -1).filter((message) => message.role === "user").at(-1)?.content ?? "";
   const followup = /\b(it|its|that|this|they|their|those|cette|cela|eso|su|sus)\b/i.test(latest);
-  const query = [latest, followup ? precedingUser.slice(0, 500) : "", request.mode === "job-description" ? request.jobDescription.slice(0, 4_000) : ""].join(" ");
+  const query = [latest, followup ? precedingUser.slice(0, 500) : "", request.mode === "job-description" ? request.jobTitle ?? "" : "", request.mode === "job-description" ? request.jobDescription : ""].join(" ");
   const queryWords = words(query);
   const scored = [...knowledge.evidence]
     .map((item) => ({ item, score: evidenceScore(item, queryWords, query) }))
@@ -433,6 +445,36 @@ export function parseAssistantProviderOutput(
   const cited = new Set(citations.map((item) => item.id));
   const claimTypes = new Set(["project", "campaign", "experience", "education", "certification", "recognition"]);
   const answerLower = parsed.answer.toLocaleLowerCase();
+  const citedSourceText = citations.map((citation) => {
+    const item = knownEvidence.get(citation.id);
+    return item ? [item.title, item.summary, ...item.details, ...item.terms].join(" ") : "";
+  }).join(" ").toLocaleLowerCase();
+  const hasCitedCampaign = citations.some((citation) => citation.type === "campaign");
+  const claimSentences = parsed.answer.split(/(?<=[.!?])\s+|\n+/);
+  const hasDenial = (sentence: string) => /\b(?:not|never|unconfirmed|unknown|no evidence|does not|not established)\b/i.test(sentence);
+  if (claimSentences.some((sentence) => /\b(?:worked|employed|served)\s+as\s+(?:a\s+)?product manager\b/i.test(sentence) && !hasDenial(sentence)) &&
+      !/\bproduct manager\b/i.test(citedSourceText)) {
+    throw new Error("Unsupported employment title.");
+  }
+  if (hasCitedCampaign) {
+    const numbers = parsed.answer.match(/\b\d[\d,]*(?:\.\d+)?\b/g) ?? [];
+    for (const number of numbers) {
+      if (!citedSourceText.replace(/,/g, "").includes(number.replace(/,/g, ""))) {
+        throw new Error("The campaign answer contains an unsupported number.");
+      }
+    }
+    if (/\b(?:samuel|he)\s+(?:alone|single-handedly|personally)\s+(?:generated|achieved|delivered|attracted|produced)\b/i.test(parsed.answer)) {
+      throw new Error("The answer attributes a campaign outcome to one individual.");
+    }
+  }
+  if (/\bfixmycity\b/i.test(parsed.answer) &&
+      claimSentences.some((sentence) => /\b(?:commercial|client|municipal)\s+(?:project|product|deployment)\b/i.test(sentence) && !hasDenial(sentence))) {
+    throw new Error("Unsupported commercial project claim.");
+  }
+  if (/\bfixmycity\b/i.test(parsed.answer) &&
+      claimSentences.some((sentence) => /\b(?:municipal(?:ity)?|city|government)\b[^.!?\n]{0,80}\b(?:deployed|adopted|uses|using|implemented)\b|\b(?:deployed|adopted|implemented)\b[^.!?\n]{0,80}\b(?:municipal(?:ity)?|city|government)\b/i.test(sentence) && !hasDenial(sentence))) {
+    throw new Error("Unconfirmed municipal deployment claim.");
+  }
   for (const item of retrievedEvidence) {
     if (!claimTypes.has(item.reference.type) || item.title.length < 6 || !answerLower.includes(item.title.toLocaleLowerCase())) continue;
     const supported = retrievedEvidence.some((candidate) =>
@@ -442,7 +484,7 @@ export function parseAssistantProviderOutput(
     );
     if (!supported) throw new Error("The assistant mentioned a public record without its supporting citation.");
     if (item.reference.type === "certification" && item.details.includes("Status: in-progress")) {
-      const sentence = answerLower.split(/[.!?\n]/).find((part) => part.includes(item.title.toLocaleLowerCase())) ?? "";
+      const sentence = answerLower.split(/[!?\n]/).find((part) => part.includes(item.title.toLocaleLowerCase())) ?? "";
       if (/\b(earned|certified|completed|obtained|achieved)\b/.test(sentence) && !/\b(not|hasn't|has not|not yet)\b/.test(sentence)) {
         throw new Error("The assistant misstated an in-progress certification.");
       }
@@ -471,11 +513,15 @@ export function parseAssistantProviderOutput(
       });
       if (requirement.status !== "not-established" && evidence.length === 0) throw new Error("A documented requirement needs supporting evidence.");
       if (requirement.status === "not-established" && evidence.length > 0) throw new Error("An undocumented requirement cannot cite evidence.");
+      const generic = new Set(["experience", "development", "developer", "software", "working", "knowledge", "skills", "ability", "using", "technology", "technologies", "years", "year", "required", "requirement", "proficiency", "proficient", "applications", "application", "platform", "tools"]);
+      const significant = [...words(text)].filter((word) => word.length >= 3 && !generic.has(word) && !/^\d+$/.test(word));
       if (evidence.length && !evidence.some((citation) => {
         const source = knownEvidence.get(citation.id);
         if (!source) return false;
         const sourceWords = words([source.title, source.summary, ...source.details, ...source.terms].join(" "));
-        return [...words(text)].some((word) => word.length >= 4 && sourceWords.has(word));
+        return significant.length > 0 && (status === "documented"
+          ? significant.every((word) => sourceWords.has(word))
+          : significant.some((word) => sourceWords.has(word)));
       })) throw new Error("The requirement has no textual connection to the cited evidence.");
       return { id: `requirement-${index + 1}`, text, category, status, explanation, evidence };
     });

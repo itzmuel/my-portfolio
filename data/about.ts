@@ -3,6 +3,11 @@ import type {
   CareerInterestCategory,
 } from "@/types/portfolio";
 
+export const dualEdgePhilosophy = {
+  quote: "I want to be a sword, not a knife.",
+  meaning: "To me, a sword represents reach, precision, strength and the discipline required to sharpen both edges. One edge represents my technical capabilities; the other represents my strategic and commercial understanding. Together, they reflect my approach to solving problems and creating meaningful solutions.",
+} as const;
+
 export const aboutProfile: AboutProfileContent = {
   eyebrow: "ENGINEERING × STRATEGY",
   headline: "Two disciplines. One sharpened edge.",

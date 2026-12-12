@@ -21,6 +21,7 @@ import type { RecruiterProfileData } from "@/lib/recruiter-profile-core";
 import { resolveRecruiterProfileCore } from "../recruiter-profile-core.ts";
 import { resolveTypedEvidenceMany } from "../public-evidence-core.ts";
 import { formatCampaignMetric } from "../campaign-metrics.ts";
+import { dualEdgePhilosophy } from "../../data/about.ts";
 
 export interface AssistantKnowledgeInput {
   identity: Pick<RecruiterProfileData["identity"], "name" | "professionalTitle"> & {
@@ -317,10 +318,10 @@ export function buildAssistantKnowledge(input: AssistantKnowledgeInput): Assista
       reference: { type: "philosophy", id: "dual-edge" },
       key: "philosophy:dual-edge",
       title: "The Dual Edge",
-      summary: "Engineering and strategy: depth in both disciplines and strength in their combination.",
+      summary: dualEdgePhilosophy.meaning,
       destination: "/about#philosophy",
       category: "Professional philosophy",
-      details: philosophy.principles.map((item) => `${item.title}: ${item.description}`),
+      details: [dualEdgePhilosophy.quote, ...philosophy.principles.map((item) => `${item.title}: ${item.description}`)],
       terms: ["dual edge", "philosophy", "engineering", "strategy", "sword"],
     },
     {

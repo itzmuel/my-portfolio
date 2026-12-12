@@ -18,9 +18,11 @@ export function AssistantWorkspace({
     if (initialRoleId) setRoleId(initialRoleId);
   }, [initialMode, initialRoleId, setMode, setRoleId]);
 
-  const latestCitedTurn = [...turns]
-    .reverse()
-    .find((turn) => turn.role === "assistant" && turn.citations.length > 0);
+  const latestTurn = [...turns].reverse().find((turn) => turn.role === "assistant");
+  const latestEvidence = [...new Map([
+    ...(latestTurn?.citations ?? []),
+    ...(latestTurn?.jobAnalysis?.flatMap((requirement) => requirement.evidence) ?? []),
+  ].map((citation) => [citation.id, citation])).values()];
 
   return (
     <main id="main-content" className="min-h-screen bg-background px-6 py-12 text-white sm:py-16">
@@ -55,11 +57,11 @@ export function AssistantWorkspace({
           </div>
           <aside className="h-fit rounded-2xl border border-white/10 bg-surface-strong p-5">
             <h2 className="text-base font-semibold">Grounded in public evidence</h2>
-            {latestCitedTurn ? (
+            {latestEvidence.length ? (
               <section className="mt-5" aria-label="Latest evidence sources">
                 <h3 className="text-sm font-semibold text-developer-light">Latest cited sources</h3>
                 <ul className="mt-3 space-y-3">
-                  {latestCitedTurn.citations.map((citation) => (
+                  {latestEvidence.map((citation) => (
                     <li key={citation.id} className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
                       <p className="text-[10px] uppercase tracking-[0.14em] text-slate-400">
                         {citation.type.replaceAll("-", " ")}
@@ -83,7 +85,7 @@ export function AssistantWorkspace({
               </section>
             ) : (
               <p className="mt-3 text-sm leading-6 text-slate-400">
-                Sources cited in the latest answer will appear here.
+                {latestTurn ? "The latest answer did not cite public evidence." : "Sources cited in the latest answer will appear here."}
               </p>
             )}
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-300">
