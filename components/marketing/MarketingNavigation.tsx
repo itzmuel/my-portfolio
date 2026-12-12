@@ -7,6 +7,7 @@ import { PersonalMonogram } from "@/components/brand/PersonalMonogram";
 const links = [
   { label: "Home", href: "/" },
   { label: "About", href: "/about" },
+  { label: "Recruiter profiles", href: "/recruiter" },
   { label: "Work", href: "#work" },
   { label: "Capabilities", href: "#capabilities" },
   { label: "Approach", href: "#approach" },

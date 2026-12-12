@@ -4,7 +4,10 @@ import { fixMyCityCaseStudy } from "@/data/case-studies/fixmycity";
 import { flyingFishPoolPartyCaseStudy } from "@/data/case-studies/flying-fish-pool-party";
 import { publicMarketingCampaigns } from "@/data/marketing";
 import { publicSoftwareProjects } from "@/data/projects";
+import { publicCaseStudyDestinations } from "@/data/case-studies/public-destinations";
 import type { PublicCaseStudyRecord } from "@/types/case-study";
+
+export { publicCaseStudyDestinations };
 
 const caseStudies = [fixMyCityCaseStudy, flyingFishPoolPartyCaseStudy] as const;
 

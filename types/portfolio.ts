@@ -135,6 +135,7 @@ export interface PublicProfessionalExperience {
   startDate?: string;
   endDate?: string;
   summary?: string;
+  responsibilities?: readonly string[];
   technologies?: readonly string[];
 }
 
@@ -210,6 +211,31 @@ export type EvidenceReferenceType = "project" | "campaign" | "experience";
 export interface TypedEvidenceReference {
   type: EvidenceReferenceType;
   id: string;
+}
+
+export interface PublishedCaseStudyDestination {
+  type: EvidenceReferenceType;
+  sourceId: string;
+  destination: string;
+}
+
+export interface PublicEvidenceRecord {
+  id: string;
+  type: EvidenceReferenceType;
+  title: string;
+  summary: string;
+  destination: string;
+  category?: string;
+  image?: string;
+  imageAlt?: string;
+  technologies?: readonly string[];
+  contributions?: readonly string[];
+  projectType?: ProjectType;
+  lifecycleStatus?: ProjectLifecycleStatus;
+  campaignOutcome?: PublicCampaignOutcome;
+  employmentRole?: string;
+  organization?: string;
+  period?: string;
 }
 
 export interface CareerInterest {

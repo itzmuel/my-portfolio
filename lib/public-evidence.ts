@@ -1,5 +1,6 @@
 import "server-only";
 
+import { publicCaseStudyDestinations } from "@/data/case-studies";
 import { publicProfessionalExperienceData } from "@/data/experience";
 import { publicMarketingCampaigns } from "@/data/marketing";
 import { publicSoftwareProjectData } from "@/data/projects";
@@ -18,6 +19,7 @@ export function resolvePublicEvidence(reference: TypedEvidenceReference): Public
     projects: publicSoftwareProjectData,
     campaigns: publicMarketingCampaigns,
     experience: publicProfessionalExperienceData,
+    caseStudies: publicCaseStudyDestinations,
   });
 }
 
@@ -26,6 +28,7 @@ export function resolvePublicEvidenceMany(references: readonly TypedEvidenceRefe
     projects: publicSoftwareProjectData,
     campaigns: publicMarketingCampaigns,
     experience: publicProfessionalExperienceData,
+    caseStudies: publicCaseStudyDestinations,
   });
 }
 

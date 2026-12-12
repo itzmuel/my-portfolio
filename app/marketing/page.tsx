@@ -38,7 +38,7 @@ export default function MarketingPage() {
           <SiteFooter
             label="Marketing Portfolio"
             tone="marketing"
-            links={[{ label: "Home", href: "/" }, { label: "About", href: "/about" }, { label: "Developer", href: "/developer" }]}
+            links={[{ label: "Home", href: "/" }, { label: "About", href: "/about" }, { label: "Developer", href: "/developer" }, { label: "Recruiter profiles", href: "/recruiter" }]}
           />
         </div>
       </footer>

@@ -17,6 +17,7 @@ const links = [
   { label: "About", href: "/about" },
   { label: "Engineering", href: "/developer" },
   { label: "Marketing", href: "/marketing" },
+  { label: "Recruiter profiles", href: "/recruiter" },
   { label: "Contact", href: "#contact" },
 ] as const;
 

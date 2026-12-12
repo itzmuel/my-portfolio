@@ -1,0 +1,199 @@
+import type {
+  PublicEvidenceRecord,
+  PublicProfessionalExperience,
+  TypedEvidenceReference,
+} from "@/types/portfolio";
+import type {
+  RecruiterCapability,
+  RecruiterCertification,
+  RecruiterEducation,
+  RecruiterEmployment,
+  RecruiterProfileDTO,
+  RecruiterRecognition,
+  RecruiterRequirement,
+  RecruiterRoleConfiguration,
+  RecruiterRoleMatch,
+  RecruiterRoleOption,
+} from "@/types/recruiter";
+import {
+  resolveTypedEvidence,
+  resolveTypedEvidenceMany,
+  type PublicEvidenceCollections,
+} from "./public-evidence-core.ts";
+
+export interface RecruiterProfileData {
+  identity: {
+    name: string;
+    professionalTitle: string;
+    location: string;
+    email: string;
+    linkedin: string;
+    github: string;
+  };
+  roles: readonly RecruiterRoleConfiguration[];
+  capabilities: readonly RecruiterCapability[];
+  requirements: readonly RecruiterRequirement[];
+  collections: PublicEvidenceCollections;
+  experience: readonly PublicProfessionalExperience[];
+  education: readonly RecruiterEducation[];
+  recognition: readonly RecruiterRecognition[];
+  certifications: readonly RecruiterCertification[];
+}
+
+function roleOption(role: RecruiterRoleConfiguration): RecruiterRoleOption {
+  return {
+    id: role.id,
+    title: role.title,
+    discipline: role.discipline,
+    displayOrder: role.displayOrder,
+  };
+}
+
+function byConfiguredIds<T extends { id: string }>(
+  ids: readonly string[],
+  records: readonly T[],
+): T[] {
+  return ids.flatMap((id) => {
+    const record = records.find((item) => item.id === id);
+    return record ? [record] : [];
+  });
+}
+
+function resolveEmployment(
+  ids: readonly string[],
+  records: readonly PublicProfessionalExperience[],
+  collections: PublicEvidenceCollections,
+): RecruiterEmployment[] {
+  return ids.flatMap((id) => {
+    const record = records.find((item) => item.id === id);
+    const evidence = resolveTypedEvidence({ type: "experience", id }, collections);
+    if (!record || !evidence) return [];
+
+    return [{
+      id: record.id,
+      role: record.role,
+      organization: record.organization,
+      startDate: record.startDate,
+      endDate: record.endDate,
+      summary: record.summary,
+      responsibilities: record.responsibilities ?? [],
+      technologies: record.technologies ?? [],
+      evidence,
+    }];
+  });
+}
+
+export function resolveRecruiterProfileCore(
+  roleId: string | null | undefined,
+  data: RecruiterProfileData,
+): RecruiterProfileDTO | null {
+  const selectedRole = data.roles.find(
+    (role) => role.id === (roleId || "general") && role.publicVisibility,
+  );
+  if (!selectedRole) return null;
+
+  const capabilities = byConfiguredIds(selectedRole.capabilityIds, data.capabilities)
+    .map((capability) => ({
+      ...capability,
+      evidence: resolveTypedEvidenceMany(capability.evidenceReferences, data.collections),
+    }))
+    .filter((capability) => capability.evidence.length > 0);
+
+  const evidenceReferences: TypedEvidenceReference[] = [
+    ...selectedRole.evidenceReferences,
+    ...capabilities.flatMap((capability) => capability.evidenceReferences),
+  ];
+  const evidence = resolveTypedEvidenceMany(evidenceReferences, data.collections);
+  const experience = resolveEmployment(
+    selectedRole.experienceReferences,
+    data.experience,
+    data.collections,
+  );
+
+  return {
+    role: roleOption(selectedRole),
+    name: data.identity.name,
+    professionalIdentity: data.identity.professionalTitle,
+    location: data.identity.location,
+    email: data.identity.email,
+    linkedin: data.identity.linkedin,
+    github: data.identity.github,
+    professionalSummary: selectedRole.professionalSummary,
+    capabilities,
+    evidence,
+    experience,
+    education: byConfiguredIds(selectedRole.educationReferences, data.education),
+    recognition: byConfiguredIds(selectedRole.recognitionReferences, data.recognition),
+    certifications: byConfiguredIds(selectedRole.certificationReferences, data.certifications),
+  };
+}
+
+export function matchRecruiterRequirements(
+  roleConfigurations: readonly Pick<
+    RecruiterRoleConfiguration,
+    "id" | "title" | "discipline" | "displayOrder" | "capabilityIds" | "publicVisibility"
+  >[],
+  capabilities: readonly { id: string; hasSupportingEvidence: boolean }[],
+  requirements: readonly RecruiterRequirement[],
+  selectedRequirementIds: readonly string[],
+): RecruiterRoleMatch[] {
+  const selectedRequirements = selectedRequirementIds.flatMap((id) => {
+    const requirement = requirements.find((item) => item.id === id);
+    return requirement ? [requirement] : [];
+  });
+
+  return roleConfigurations
+    .filter((role) => role.publicVisibility && role.id !== "general")
+    .map((role) => {
+      const availableCapabilityIds = new Set(
+        role.capabilityIds.filter((id) => {
+          const capability = capabilities.find((item) => item.id === id);
+          return Boolean(capability?.hasSupportingEvidence);
+        }),
+      );
+      const requirementMatches = selectedRequirements.map((requirement) => {
+        const supporting = requirement.directCapabilityIds.some((id) =>
+          availableCapabilityIds.has(id),
+        );
+        const related = requirement.relatedCapabilityIds.some((id) =>
+          availableCapabilityIds.has(id),
+        );
+        const status = supporting
+          ? "supporting"
+          : related
+            ? "related"
+            : "not-demonstrated";
+
+        return {
+          requirementId: requirement.id,
+          label: requirement.label,
+          status,
+        } as const;
+      });
+
+      return {
+        role: {
+          id: role.id,
+          title: role.title,
+          discipline: role.discipline,
+          displayOrder: role.displayOrder,
+        },
+        supportingCount: requirementMatches.filter((item) => item.status === "supporting").length,
+        relatedCount: requirementMatches.filter((item) => item.status === "related").length,
+        requirements: requirementMatches,
+      };
+    })
+    .filter((match) => match.supportingCount + match.relatedCount > 0)
+    .sort(
+      (a, b) =>
+        b.supportingCount - a.supportingCount ||
+        b.relatedCount - a.relatedCount ||
+        a.role.displayOrder - b.role.displayOrder,
+    );
+}
+
+export function resetDiscoverySelection() {
+  return { discipline: null, requirementIds: [] as string[] };
+}
+
+export type { PublicEvidenceRecord };

@@ -177,5 +177,6 @@ export const publicProfessionalExperienceData: readonly PublicProfessionalExperi
     startDate: record.startDate,
     endDate: record.endDate,
     summary: record.summary,
+    responsibilities: record.responsibilities,
     technologies: record.technologies,
   }));

@@ -12,6 +12,7 @@ const navigationLinks = [
     href: homepageFeaturedWork.length > 0 ? "#work" : "/developer/projects",
   },
   { label: "About", href: "/about" },
+  { label: "Recruiter profiles", href: "/recruiter" },
   { label: "Contact", href: "#contact" },
 ] as const;
 
@@ -74,7 +75,16 @@ export function HomeNavigation() {
         </Link>
 
         <div className="hidden items-center gap-8 text-sm text-slate-300 md:flex">
-          {navigationLinks.map((item) => (
+          {navigationLinks.map((item) => item.href.startsWith("/") ? (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setIsMenuOpen(false)}
+              className="rounded-sm transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-developer"
+            >
+              {item.label}
+            </Link>
+          ) : (
             <a
               key={item.href}
               href={item.href}
@@ -119,7 +129,16 @@ export function HomeNavigation() {
         className="border-t border-white/8 bg-background md:hidden"
       >
         <div className="site-container flex flex-col py-2">
-          {navigationLinks.map((item) => (
+          {navigationLinks.map((item) => item.href.startsWith("/") ? (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setIsMenuOpen(false)}
+              className="rounded-sm py-3 text-sm text-slate-200 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-developer"
+            >
+              {item.label}
+            </Link>
+          ) : (
             <a
               key={item.href}
               href={item.href}

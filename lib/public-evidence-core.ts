@@ -1,24 +1,20 @@
 import type {
   EvidenceReferenceType,
+  PublicEvidenceRecord,
+  PublishedCaseStudyDestination,
   PublicMarketingCampaign,
   PublicProfessionalExperience,
   PublicSoftwareProject,
   TypedEvidenceReference,
 } from "@/types/portfolio";
 
-export interface PublicEvidence {
-  id: string;
-  type: EvidenceReferenceType;
-  title: string;
-  summary: string;
-  destination: string;
-  technologies?: readonly string[];
-}
+export type PublicEvidence = PublicEvidenceRecord;
 
 export interface PublicEvidenceCollections {
   projects: readonly PublicSoftwareProject[];
   campaigns: readonly PublicMarketingCampaign[];
   experience: readonly PublicProfessionalExperience[];
+  caseStudies: readonly PublishedCaseStudyDestination[];
 }
 
 interface EvidenceReferenceInput {
@@ -26,13 +22,14 @@ interface EvidenceReferenceInput {
   id: string;
 }
 
-const publishedCaseStudyPaths = new Set([
-  "/developer/fixmycity",
-  "/marketing/flying-fish-pool-party",
-]);
-
-function isPublishedCaseStudy(path: string | undefined): path is string {
-  return path !== undefined && publishedCaseStudyPaths.has(path);
+function caseStudyDestination(
+  type: EvidenceReferenceType,
+  sourceId: string,
+  collections: PublicEvidenceCollections,
+): string | undefined {
+  return collections.caseStudies.find(
+    (item) => item.type === type && item.sourceId === sourceId,
+  )?.destination;
 }
 
 export function deduplicateEvidenceReferences(
@@ -65,12 +62,17 @@ export function resolveTypedEvidence(
         type: "project",
         title: project.name,
         summary: project.summary ?? project.category,
+        category: project.category,
+        image: project.image,
+        imageAlt: project.imageAlt,
         destination:
-          (isPublishedCaseStudy(project.caseStudyUrl) && project.caseStudyUrl) ||
+          caseStudyDestination("project", project.id, collections) ||
           project.liveDemoUrl ||
           project.repository ||
           `/developer/projects#project-${project.id}`,
         technologies: project.technologies,
+        projectType: project.projectType,
+        lifecycleStatus: project.lifecycleStatus,
       };
     }
     case "campaign": {
@@ -82,10 +84,15 @@ export function resolveTypedEvidence(
         type: "campaign",
         title: campaign.title,
         summary: campaign.summary,
+        category: campaign.category,
+        image: campaign.image,
+        imageAlt: campaign.imageAlt,
+        contributions: campaign.contributions,
         destination:
-          (isPublishedCaseStudy(campaign.caseStudyUrl) && campaign.caseStudyUrl) ||
+          caseStudyDestination("campaign", campaign.id, collections) ||
           campaign.externalCampaignUrl ||
           `/marketing#campaign-${campaign.id}`,
+        campaignOutcome: campaign.outcomes?.find((outcome) => outcome.featuredMetric),
       };
     }
     case "experience": {
@@ -96,11 +103,15 @@ export function resolveTypedEvidence(
         id: experience.id,
         type: "experience",
         title: `${experience.role} · ${experience.organization}`,
+        category: "Professional experience",
         summary:
           experience.summary ??
           `${experience.startDate ?? ""}${experience.endDate ? ` – ${experience.endDate}` : ""}`.trim(),
         destination: `/about#experience-${experience.id}`,
         technologies: experience.technologies,
+        employmentRole: experience.role,
+        organization: experience.organization,
+        period: [experience.startDate, experience.endDate].filter(Boolean).join(" – "),
       };
     }
     default:

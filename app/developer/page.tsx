@@ -11,6 +11,7 @@ import { DeveloperWork } from "@/components/developer/DeveloperWork";
 import { portfolioProfile } from "@/data/profile";
 import { certificationRecords, educationRecords, recognitionRecords } from "@/data/developer";
 import { publicProfessionalExperience } from "@/data/experience";
+import { SiteFooter } from "@/components/site-footer";
 
 export const metadata: Metadata = {
   title: `Software Developer | ${portfolioProfile.name}`,
@@ -40,6 +41,20 @@ export default function DeveloperPage() {
         <DeveloperCredentials />
       </main>
       <DeveloperContact />
+      <footer className="bg-background px-6 text-foreground">
+        <div className="site-container">
+          <SiteFooter
+            label="Developer Portfolio"
+            tone="developer"
+            links={[
+              { label: "Home", href: "/" },
+              { label: "About", href: "/about" },
+              { label: "Marketing", href: "/marketing" },
+              { label: "Recruiter profiles", href: "/recruiter" },
+            ]}
+          />
+        </div>
+      </footer>
     </>
   );
 }

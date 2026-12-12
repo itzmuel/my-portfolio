@@ -50,6 +50,7 @@ export default function AboutPage() {
               { label: "Home", href: "/" },
               { label: "Engineering", href: "/developer" },
               { label: "Marketing", href: "/marketing" },
+              { label: "Recruiter profiles", href: "/recruiter" },
             ]}
           />
         </div>
