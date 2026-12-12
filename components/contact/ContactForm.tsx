@@ -36,7 +36,7 @@ export function ContactForm({ siteKey, enabled, roles, initialType, initialRole 
       const response = await fetch("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.value) });
       const result = await response.json();
       if (response.ok) {
-        setStatus("Your message has been submitted successfully.");
+        setStatus("Your message has been accepted for delivery. Thank you for reaching out.");
         setFields({ name: "", email: "", type: "general", message: "", company: "", opportunity: "", role: "" });
         id.current = "";
       } else {
@@ -53,6 +53,7 @@ export function ContactForm({ siteKey, enabled, roles, initialType, initialRole 
     }
   }
   return <form onSubmit={submit} noValidate className="space-y-5 rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-8">
+    <fieldset disabled={pending} className="space-y-5">
     {(["name", "email", "company", "opportunity"] as const).map((field) => <label key={field} className="block text-sm font-medium text-slate-200">
       {{ name: "Full name", email: "Email address", company: "Company (optional)", opportunity: "Opportunity title (optional)" }[field]}
       <input className={style} value={fields[field]} onChange={(e) => update(field, e.target.value)} type={field === "email" ? "email" : "text"} maxLength={{ name: 100, email: 254, company: 120, opportunity: 150 }[field]} aria-invalid={Boolean(errors[field])} aria-describedby={errors[field] ? `${field}-error` : undefined} />
@@ -62,6 +63,7 @@ export function ContactForm({ siteKey, enabled, roles, initialType, initialRole 
     <label className="block text-sm text-slate-200">Relevant role (optional)<select className={style} value={fields.role} onChange={(e) => update("role", e.target.value)}><option value="">None</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.title}</option>)}</select></label>
     <label className="block text-sm text-slate-200">Message<textarea className={style} rows={7} maxLength={3000} value={fields.message} onChange={(e) => update("message", e.target.value)} aria-invalid={Boolean(errors.message)} aria-describedby={errors.message ? "message-error" : undefined} />{errors.message && <span id="message-error" className="text-rose-300">{errors.message}</span>}</label>
     <p className="text-sm text-slate-400">Your details are sent for email delivery and verification. Do not include confidential information. <Link className="underline" href="/privacy">Privacy information</Link>.</p>
+    </fieldset>
     {enabled && siteKey && <TurnstileWidget siteKey={siteKey} action="contact_submission" onToken={setToken} resetKey={reset} />}
     {errors.token && <p className="text-rose-300">{errors.token}</p>}
     <p tabIndex={-1} ref={statusRef} role="status" aria-live="polite" className="text-sm text-slate-200">{status || (!enabled ? "Online submission is unavailable; please use email." : "")}</p>

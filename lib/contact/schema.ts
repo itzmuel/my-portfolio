@@ -65,7 +65,7 @@ export function validateContactSubmission(
   const role = field("role", false, 80);
   if (role && !isPublicRole(role)) errors.role = "Choose a public role.";
   const token = field("token", true, 2_048);
-  const submissionId = field("submissionId", true, 36);
+  const submissionId = field("submissionId", true, 36).toLowerCase();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(submissionId)) {
     errors.submissionId = "Invalid submission identifier.";
   }

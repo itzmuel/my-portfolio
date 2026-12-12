@@ -10,8 +10,10 @@ import { isPublicRecruiterRole } from "@/lib/recruiter-profile";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-function response(body: unknown, status: number): Response {
-  return Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+function response(body: unknown, status: number, retryAfter?: number): Response {
+  const headers: Record<string, string> = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+  if (retryAfter) headers["Retry-After"] = String(retryAfter);
+  return Response.json(body, { status, headers });
 }
 
 export async function POST(request: Request) {
@@ -36,11 +38,12 @@ export async function POST(request: Request) {
   const outcome = await submitContact(parsed.value, createContactDependencies(config, requestIdentity(request, config.identitySecret)));
   switch (outcome) {
     case "accepted":
-    case "duplicate": return response({ message: "Your message has been submitted successfully." }, 200);
+    case "duplicate": return response({ message: "Your message has been accepted for delivery. Thank you for reaching out." }, 200);
     case "verification": return response({ error: "Verification expired or failed. Please try a new challenge." }, 403);
-    case "limited": return response({ error: "Too many requests. Please try again later or use email." }, 429);
+    case "limited": return response({ error: "Too many requests. Please try again later or use email." }, 429, 60);
     case "conflict": return response({ error: "This submission identifier is already in use." }, 409);
     case "uncertain": return response({ error: "The delivery outcome is uncertain. Please use email rather than retrying this submission.", uncertain: true }, 503);
+    case "failed": return response({ error: "The message could not be accepted for delivery. Please use email." }, 503);
     default: return response({ error: "Contact submission is temporarily unavailable. Please use email." }, 503);
   }
 }
