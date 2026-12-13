@@ -36,7 +36,12 @@ export default function RootLayout({
       className={`${spaceGrotesk.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <AssistantProvider enabled={assistantEnabled} roles={recruiterRoles}>
+        <AssistantProvider
+          enabled={assistantEnabled}
+          requiresSession={getAssistantConfiguration().requiresSession}
+          turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""}
+          roles={recruiterRoles}
+        >
           {children}
         </AssistantProvider>
       </body>

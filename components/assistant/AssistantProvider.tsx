@@ -28,6 +28,7 @@ import {
 } from "@/lib/assistant/history";
 import { getAssistantSuggestedQuestion } from "@/lib/assistant/prompts";
 import { AssistantRetryState } from "@/lib/assistant/retry-state";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 
 export interface AssistantJobRequirement {
   id: string;
@@ -61,6 +62,13 @@ interface RequestSnapshot {
 
 interface AssistantContextValue {
   enabled: boolean;
+  requiresSession: boolean;
+  turnstileSiteKey: string;
+  sessionReady: boolean;
+  sessionPending: boolean;
+  turnstileToken: string;
+  turnstileReset: number;
+  setTurnstileToken: (token: string) => void;
   mode: AssistantMode;
   roleId: string;
   jobDescription: string;
@@ -365,6 +373,13 @@ export function AssistantComposer({
 }) {
   const {
     enabled,
+    requiresSession,
+    turnstileSiteKey,
+    sessionReady,
+    sessionPending,
+    turnstileToken,
+    turnstileReset,
+    setTurnstileToken,
     mode,
     roleId,
     jobDescription,
@@ -394,7 +409,7 @@ export function AssistantComposer({
     const question = text || (mode === "job-description"
       ? "Compare the supplied job description with Samuel's public portfolio evidence."
       : "");
-    if (!question || pending || !enabled) return;
+    if (!question || pending || sessionPending || !enabled) return;
     void send(question, Boolean(text));
   }
 
@@ -410,7 +425,7 @@ export function AssistantComposer({
             onChange={(event) => {
               if (isAssistantMode(event.target.value)) setMode(event.target.value);
             }}
-            disabled={!enabled || pending}
+            disabled={!enabled || pending || sessionPending}
             className="mt-1.5 min-h-11 w-full rounded-lg border border-white/15 bg-background px-3 text-sm text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:opacity-50"
           >
             <option value="conversation">Portfolio question</option>
@@ -424,7 +439,7 @@ export function AssistantComposer({
           <select
             value={roleId}
             onChange={(event) => setRoleId(event.target.value)}
-            disabled={!enabled || pending}
+            disabled={!enabled || pending || sessionPending}
             className="mt-1.5 min-h-11 w-full rounded-lg border border-white/15 bg-background px-3 text-sm text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:opacity-50"
           >
             {roles.map((role) => <option key={role.id} value={role.id}>{role.title}</option>)}
@@ -439,7 +454,7 @@ export function AssistantComposer({
               value={jobTitle}
               onChange={(event) => setJobTitle(event.target.value.slice(0, 120))}
               maxLength={120}
-              disabled={!enabled || pending}
+              disabled={!enabled || pending || sessionPending}
               className="mt-1.5 min-h-11 w-full rounded-lg border border-white/15 bg-background px-3 text-sm text-white placeholder:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:opacity-50"
               placeholder="For example, Product Marketing Manager"
             />
@@ -451,7 +466,7 @@ export function AssistantComposer({
               onChange={(event) => setJobDescription(event.target.value.slice(0, ASSISTANT_JOB_DESCRIPTION_CHARACTER_LIMIT))}
               maxLength={ASSISTANT_JOB_DESCRIPTION_CHARACTER_LIMIT}
               rows={5}
-              disabled={!enabled || pending}
+              disabled={!enabled || pending || sessionPending}
               className="mt-1.5 w-full resize-y rounded-lg border border-white/15 bg-background px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-developer disabled:opacity-50"
               placeholder="Paste the role requirements you want to compare."
             />
@@ -518,6 +533,19 @@ export function AssistantComposer({
           Dual Edge AI is not configured for this environment. No message has been sent.
         </p>
       ) : null}
+      {enabled && requiresSession && !sessionReady && turnstileSiteKey ? (
+        <div className="rounded-lg border border-white/10 p-3">
+          <p className="mb-2 text-sm text-slate-200">
+            {sessionPending ? "Verifying your session…" : "Complete verification to start a secure assistant session."}
+          </p>
+          <TurnstileWidget
+            siteKey={turnstileSiteKey}
+            action="assistant_session"
+            onToken={setTurnstileToken}
+            resetKey={turnstileReset}
+          />
+        </div>
+      ) : null}
       <p className="rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs leading-5 text-slate-400">
         Your message and, in comparison mode, the job description are sent to OpenAI to generate a response. This site does not save them. Do not include confidential, sensitive, or personal information; review OpenAI&apos;s privacy terms and this site&apos;s <Link href="/privacy" className="underline">privacy information</Link> before continuing.
       </p>
@@ -556,7 +584,9 @@ export function AssistantComposer({
           ) : null}
           <button
             type="submit"
-            disabled={!enabled || pending || (mode === "job-description" ? !jobDescription.trim() : !draft.trim())}
+            disabled={!enabled || pending || sessionPending ||
+              (requiresSession && !sessionReady && !turnstileToken) ||
+              (mode === "job-description" ? !jobDescription.trim() : !draft.trim())}
             className="min-h-11 rounded-full bg-developer px-5 py-2 text-sm font-semibold text-white hover:bg-developer/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-developer disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pending ? "Checking…" : mode === "job-description" ? "Analyze description" : "Send message"}
@@ -575,10 +605,14 @@ function useAssistantRoles() {
 
 export function AssistantProvider({
   enabled,
+  requiresSession,
+  turnstileSiteKey,
   roles,
   children,
 }: {
   enabled: boolean;
+  requiresSession: boolean;
+  turnstileSiteKey: string;
   roles: readonly RecruiterRoleOption[];
   children: ReactNode;
 }) {
@@ -591,9 +625,14 @@ export function AssistantProvider({
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<AssistantTurn[]>([]);
   const [pending, setPending] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [sessionPending, setSessionPendingState] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [retrySnapshot, setRetrySnapshot] = useState<RequestSnapshot | null>(null);
   const retryStateRef = useRef(new AssistantRetryState<RequestSnapshot>());
+  const sessionInFlightRef = useRef(false);
   const jobSessionRef = useRef(0);
   const modeRef = useRef<AssistantMode>("conversation");
   const descriptionRef = useRef("");
@@ -700,6 +739,12 @@ export function AssistantProvider({
       const result: unknown = await response.json();
       if (generation !== requestGenerationRef.current) return;
       if (!response.ok) {
+        if (response.status === 401 && result && typeof result === "object" &&
+            "code" in result && result.code === "session_expired") {
+          setSessionReady(false);
+          setTurnstileToken("");
+          setTurnstileReset((current) => current + 1);
+        }
         const detail = result && typeof result === "object" && "error" in result && typeof result.error === "string"
           ? result.error
           : "The assistant could not complete this request.";
@@ -734,7 +779,7 @@ export function AssistantProvider({
 
   const send = useCallback(async (text: string, clearDraft = false) => {
     const question = text.trim();
-    if (!enabled || pendingRequestRef.current || !question) return;
+    if (!enabled || pendingRequestRef.current || sessionInFlightRef.current || !question) return;
     const jobSession = mode === "job-description" ? jobSessionRef.current : undefined;
     const userTurn: AssistantMessage = { role: "user", content: question };
     try {
@@ -743,22 +788,73 @@ export function AssistantProvider({
           (mode === "job-description" && turn.jobSession === jobSession)), userTurn],
         { mode, roleId, jobDescription, jobTitle, responseLanguage },
       );
-      await execute({
+      if (requiresSession && !sessionReady) {
+        if (!turnstileToken) {
+          setError("Complete human verification before sending your message.");
+          return;
+        }
+        sessionInFlightRef.current = true;
+        setSessionPendingState(true);
+        setError(null);
+        try {
+          const response = await fetch("/api/assistant/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: turnstileToken }),
+          });
+          const result: unknown = await response.json();
+          if (!response.ok) {
+            const detail = result && typeof result === "object" && "error" in result && typeof result.error === "string"
+              ? result.error : "Verification could not be completed.";
+            setError(detail);
+            setTurnstileToken("");
+            setTurnstileReset((current) => current + 1);
+            return;
+          }
+          setSessionReady(true);
+          setTurnstileToken("");
+          setTurnstileReset((current) => current + 1);
+        } finally {
+          sessionInFlightRef.current = false;
+          setSessionPendingState(false);
+        }
+      }
+      const snapshot: RequestSnapshot = {
         mode, roleId, responseLanguage, question, messages, jobSession,
         ...(mode === "job-description" ? { jobDescription, jobTitle: jobTitle.trim() } : {}),
-      }, true, clearDraft);
+      };
+      const retrying = retryStateRef.current.get();
+      await execute(retrying?.question === question && retrying.mode === mode ? retrying : snapshot,
+        !(retrying?.question === question && retrying.mode === mode), clearDraft);
     } catch (error) {
+      if (requiresSession && !sessionReady) {
+        setTurnstileToken("");
+        setTurnstileReset((current) => current + 1);
+      }
       setError(error instanceof Error ? error.message : "The assistant request could not be prepared.");
     }
-  }, [enabled, mode, roleId, jobDescription, jobTitle, responseLanguage, turns, execute]);
+  }, [enabled, requiresSession, sessionReady, turnstileToken, mode, roleId, jobDescription, jobTitle, responseLanguage, turns, execute]);
 
   const retry = useCallback(() => {
     const snapshot = retryStateRef.current.get();
-    if (snapshot) void execute(snapshot, false, true);
-  }, [execute]);
+    if (!snapshot) return;
+    if (requiresSession && !sessionReady) {
+      setDraft(snapshot.question);
+      setError("Verify your session, then send again to retry this request.");
+      return;
+    }
+    void execute(snapshot, false, true);
+  }, [execute, requiresSession, sessionReady, setDraft]);
 
   const value = useMemo<AssistantContextValue>(() => ({
     enabled,
+    requiresSession,
+    turnstileSiteKey,
+    sessionReady,
+    sessionPending,
+    turnstileToken,
+    turnstileReset,
+    setTurnstileToken,
     mode,
     roleId,
     jobDescription,
@@ -781,6 +877,11 @@ export function AssistantProvider({
     retry,
   }), [
     enabled,
+    requiresSession,
+    sessionReady,
+    sessionPending,
+    turnstileToken,
+    turnstileReset,
     mode,
     roleId,
     jobDescription,
@@ -791,6 +892,7 @@ export function AssistantProvider({
     pending,
     error,
     retrySnapshot,
+    turnstileSiteKey,
     setMode,
     setJobDescription,
     setJobTitle,

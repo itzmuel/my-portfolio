@@ -14,6 +14,21 @@ export interface SessionDependencies {
   store: (digest: string, identity: string, ttl: number) => Promise<boolean>;
 }
 
+export async function validateAssistantSession(
+  credential: string | null,
+  identity: string,
+  secret: string,
+  lookup: (digest: string) => Promise<string | null>,
+): Promise<"valid" | "invalid" | "unavailable"> {
+  const digest = credential ? assistantSessionDigest(credential, secret) : null;
+  if (!digest) return "invalid";
+  try {
+    return await lookup(digest) === identity ? "valid" : "invalid";
+  } catch {
+    return "unavailable";
+  }
+}
+
 export async function createAssistantSession(
   token: string,
   identity: string,

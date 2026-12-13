@@ -35,6 +35,13 @@ export async function POST(request: Request) {
   const redis = contactRedis(config);
   const identity = requestIdentity(request, config.identitySecret);
   const key = (suffix: string) => redisKey(config, suffix);
+  try {
+    if (await redis.get(key("assistant:emergency")) !== "enabled") {
+      return json({ error: "Assistant service is temporarily disabled." }, 503);
+    }
+  } catch {
+    return json({ error: "Assistant verification is temporarily unavailable." }, 503);
+  }
   const result = await createAssistantSession(token, identity, config.sessionSecret, {
     limit: async () => Number(await redis.eval(limitScript, [key(`assistant:session-attempt:${identity}`)], [])) === 1,
     verify: async (value) => (await verifyTurnstile(value, "assistant_session", {
