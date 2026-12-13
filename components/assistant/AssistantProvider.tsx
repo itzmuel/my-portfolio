@@ -18,6 +18,7 @@ import type {
   AssistantCitation,
   AssistantMessage,
   AssistantMode,
+  AssistantResponseMode,
 } from "@/types/assistant";
 import type { RecruiterRoleOption } from "@/types/recruiter";
 import { PersonalMonogram } from "@/components/brand/PersonalMonogram";
@@ -34,7 +35,7 @@ export interface AssistantJobRequirement {
   id: string;
   text: string;
   category: string;
-  status: "documented" | "related" | "not-established";
+  status: "documented" | "related" | "not-established" | "insufficient-information";
   explanation: string;
   evidence: readonly AssistantCitation[];
 }
@@ -43,6 +44,7 @@ type AssistantResponseLanguage = "auto" | "en" | "fr" | "es" | "de";
 
 export interface AssistantTurn extends AssistantMessage {
   requestMode: AssistantMode;
+  responseMode?: AssistantResponseMode;
   jobSession?: number;
   citations: readonly AssistantCitation[];
   actions: readonly AssistantAction[];
@@ -143,7 +145,8 @@ function readJobAnalysis(value: unknown): readonly AssistantJobRequirement[] | u
       requirement.text.length > 500 ||
       typeof requirement.category !== "string" ||
       requirement.category.length > 120 ||
-      (requirement.status !== "documented" && requirement.status !== "related" && requirement.status !== "not-established") ||
+      (requirement.status !== "documented" && requirement.status !== "related" &&
+        requirement.status !== "not-established" && requirement.status !== "insufficient-information") ||
       typeof requirement.explanation !== "string" ||
       requirement.explanation.length > 1_200 ||
       !Array.isArray(requirement.evidence) ||
@@ -162,6 +165,14 @@ function readJobAnalysis(value: unknown): readonly AssistantJobRequirement[] | u
     };
   });
   return requirements;
+}
+
+function readResponseMode(value: unknown): AssistantResponseMode {
+  if (!isRecord(value) || typeof value.responseMode !== "string" ||
+      !["local-retrieval", "local-analysis", "local-unsupported", "local-generative", "external-generative", "local-fallback"].includes(value.responseMode)) {
+    throw new Error("The assistant returned an invalid response mode.");
+  }
+  return value.responseMode as AssistantResponseMode;
 }
 
 function readReply(
@@ -299,6 +310,21 @@ export function AssistantConversation({ compact = false }: { compact?: boolean }
             {turn.role === "assistant" ? "Dual Edge AI" : "You"}
           </p>
           <p className="whitespace-pre-wrap break-words">{turn.content}</p>
+          {turn.role === "assistant" && turn.responseMode ? (
+            <p className="mt-2 text-[11px] text-slate-400" role="status">
+              {turn.responseMode === "local-analysis"
+                ? "Deterministic local analysis · not generative AI"
+                : turn.responseMode === "local-retrieval"
+                  ? "Answered from verified public portfolio information"
+                  : turn.responseMode === "local-unsupported"
+                    ? "Portfolio information could not verify this answer"
+                    : turn.responseMode === "local-generative"
+                      ? "Generated locally by your development model; verify factual claims against sources"
+                    : turn.responseMode === "local-fallback"
+                      ? "Advanced AI is unavailable; this is a local portfolio response"
+                      : "Advanced AI response based on public portfolio evidence"}
+            </p>
+          ) : null}
           {turn.role === "assistant" ? <AssistantLinks turn={turn} /> : null}
           {turn.role === "assistant" && turn.requestMode === "job-description" && mode === "job-description" && turn.jobAnalysis ? (
             <AssistantJobAnalysisCards requirements={turn.jobAnalysis} />
@@ -320,11 +346,13 @@ function AssistantJobAnalysisCards({ requirements }: { requirements: readonly As
     documented: "border-emerald-300/25 bg-emerald-300/10 text-emerald-100",
     related: "border-amber-300/25 bg-amber-300/10 text-amber-100",
     "not-established": "border-white/15 bg-white/[0.04] text-slate-300",
+    "insufficient-information": "border-rose-300/25 bg-rose-300/10 text-rose-100",
   };
   const statusLabels: Record<AssistantJobRequirement["status"], string> = {
     documented: "Documented in portfolio",
     related: "Related portfolio evidence",
     "not-established": "Not established by published information",
+    "insufficient-information": "Insufficient or conflicting information",
   };
 
   if (!requirements.length) return null;
@@ -547,7 +575,7 @@ export function AssistantComposer({
         </div>
       ) : null}
       <p className="rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs leading-5 text-slate-400">
-        Your message and, in comparison mode, the job description are sent to OpenAI to generate a response. This site does not save them. Do not include confidential, sensitive, or personal information; review OpenAI&apos;s privacy terms and this site&apos;s <Link href="/privacy" className="underline">privacy information</Link> before continuing.
+        Job descriptions and recruiter-provided content are not sent to external generative AI providers. An optional developer-enabled Ollama model may process them on the development computer. Deterministic local responses may retain English source wording and are not equivalent to generative reasoning. Only a narrow, canonical public-portfolio synthesis request may be sent to a verified production provider when explicitly enabled. No production provider is currently verified or enabled. See the site&apos;s <Link href="/privacy" className="underline">privacy information</Link>.
       </p>
       {error ? (
         <div className="rounded-lg border border-rose-300/25 bg-rose-300/5 p-3 text-sm leading-6 text-rose-100" role="alert">
@@ -758,7 +786,13 @@ export function AssistantProvider({
       }
       const reply = readReply(result);
       if (generation !== requestGenerationRef.current) return;
-      const assistantTurn: AssistantTurn = { role: "assistant", requestMode, jobSession: snapshot.jobSession, ...reply };
+      const assistantTurn: AssistantTurn = {
+        role: "assistant",
+        requestMode,
+        jobSession: snapshot.jobSession,
+        responseMode: readResponseMode(result),
+        ...reply,
+      };
       setTurns((current) => [...current, assistantTurn].slice(-32));
       retryStateRef.current.set(null);
       setRetrySnapshot(null);

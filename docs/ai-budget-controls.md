@@ -1,45 +1,68 @@
-# Production Dual Edge AI controls
+# Production assistant quotas and operations
 
-## Default and activation
+## Status and activation
 
-Production assistant access is off unless both `ASSISTANT_ENABLED=true` and `ASSISTANT_PRODUCTION_ENABLED=true`. The application also requires a valid approved OpenAI model/key, Upstash Redis, a Turnstile site/secret key, configured hostnames/origins, and 32-character-or-longer `ASSISTANT_SESSION_SECRET` and `REQUEST_IDENTITY_SECRET`. Keep all credentials in the hosting provider's secret manager; do not copy production credentials to `.env.example` or commit them.
+Production generative inference is intentionally disabled. No Groq account, free-plan eligibility, privacy configuration or model has been verified. Keep `AI_EXTERNAL_ENABLED=false`, the verification/approval flags false, and provider credentials/model unset until owner review is complete. `ASSISTANT_ENABLED` and `ASSISTANT_PRODUCTION_ENABLED` must also both be explicitly enabled; none of these switches alone activates inference.
 
-The session endpoint verifies the `assistant_session` Turnstile action, atomically claims the token digest for 10 minutes, then issues a random 30-minute `__Host-dual-edge-session` cookie. Redis stores only its HMAC digest and a pseudonymous client identity. Session records expire after 30 minutes. Conversations and job descriptions remain in browser memory and are not written to Redis.
+The production config additionally requires Groq as the primary provider, a one-attempt local fallback policy, an exact model match in `GROQ_MODEL` and `AI_ALLOWED_MODELS`, an API key, Upstash Redis, Turnstile, HTTPS origins, allowed hostnames and 32-character-or-longer `ASSISTANT_SESSION_SECRET` and `REQUEST_IDENTITY_SECRET`. Ollama and other configured external providers are rejected in production. Keep all secrets in the hosting provider's secret manager.
 
-## Budget ceilings
+The owner must verify account eligibility and quotas, absence of billable overage/fallback, current provider privacy/retention terms, model availability and all security/evaluation acceptance criteria before enabling any production provider. The current production dependency audit reports seven advisories, including two critical findings affecting the pinned Next.js version; resolve these through a reviewed supported upgrade before activation. A "free tier" label is not proof of zero cost.
 
-| Scope | Limit |
+## Upper-bound quotas
+
+Values may be lowered through environment variables, never increased beyond code defaults.
+
+| Scope | Upper bound |
 | --- | ---: |
 | Global requests | 6/minute; 25/UTC day |
+| Pseudonymous client requests | 3/minute; 8/UTC day |
+| Session requests | 3/minute; 10/UTC day |
 | Global concurrent provider calls | 2 |
+| Concurrent provider calls per session | 1 |
 | Prepared input | 300,000 UTF-8 bytes/UTC day |
-| Estimated spend | $0.40/UTC day; $12/UTC month |
-| Per pseudonymous client | 3/minute; 8/UTC day |
-| Per session concurrent calls | 1 |
-| Provider invocation | Up to 20 seconds; no automatic retries |
+| Estimated input tokens | 4,000/request |
+| Output tokens | 500/request |
+| Global token allowance | 50,000 reserved/actual tokens/UTC day |
+| Session token allowance | 5,000 reserved/actual tokens/UTC day |
+| Provider | 8-second timeout; one attempt; no automatic retry |
 
-Budgets use integer microdollars. Reservations are unique and stored under their original UTC day/month. Redis server time is used for reservation validity and lease expiry. Starting a provider call atomically revalidates the session identity and expiry, rechecks the emergency switch and reservation, and renews its global and per-session lease for 90 seconds. Lease sorted-set keys expire after 180 seconds. A terminal provider response with missing usage retains the estimated spend but releases concurrency; a timeout, cancellation, or network error retains estimated spend and leaves concurrency protected until the lease expires. Neither kind of unknown usage is refunded. A refund is allowed only while Redis confirms the reservation is still in its pre-provider `reserved` state. Settlement uses the reservation's original UTC day/month, is idempotent, and refuses underflow. If a spend key or guard is missing or inconsistent, a persistent accounting-block key prevents all new reservations until an operator investigates. Redis quota, reservation, and session records have finite expiry. Global/per-client minute counters expire after 120 seconds, daily/input counters after 48 hours, monthly counters and reservation hashes after 40 days, daily accounting guards after 40 days, monthly guards after about 81 days, and session records after 30 minutes. Emergency and token-claim keys are not permanent accounting records; token claims expire after 10 minutes.
+Production configuration variables are listed in `.env.example`. The token allowance is accounting for free-plan quotas, not a financial guarantee. Input tokens are conservatively estimated from the serialized prepared request's UTF-8 bytes plus a fixed margin; provider-reported input/output usage replaces the reservation when available. Reservations include the maximum output allowance until usage is known.
 
-If `assistant:accounting:blocked` is set, keep the emergency switch disabled while investigating the day/month spend counters, their accounting guards, and outstanding reservation states in the same production namespace. Reconcile from trusted provider usage and reservation records; do not lower or recreate a spend counter based only on the block reason. Delete the accounting-block key through trusted Redis administration only after verifying the counters and guards are consistent. The block key intentionally has no expiry, so uncertainty cannot silently restore spending.
+## Redis reservation behavior and retention
 
-The route enforces a 50-second end-to-end deadline and reserves time for final Redis accounting; its Next.js `maxDuration` is 60 seconds. The provider timeout is dynamically bounded by the remaining request time and never exceeds 20 seconds.
+The server validates the host-only `__Host-dual-edge-session` credential against an HMAC-digested Redis record and its pseudonymous client identity. Turnstile verification is required only for production session creation; the `assistant_session` action is replay-protected. Session records expire after 30 minutes. Raw questions, conversation history, job descriptions and résumé files are not stored in Redis.
 
-These are application-side estimated cost controls, not provider billing guarantees. Check actual provider pricing and usage separately. Never test with production credentials or enable public requests before reviewing all Phase 10 factual and evaluation issues listed in the README.
+Lua scripts reserve global/client/session request counters, prepared input bytes, estimated token budgets, and unique concurrency leases atomically. Reservation IDs are unique. Day-based quota keys are selected using the application server's UTC date; Redis `TIME` governs lease validity and provider-start transitions. Settlement/refund uses the reservation's original UTC day. Provider start revalidates the session and identity, emergency switch, reservation state, and lease expiry before renewing both concurrency leases.
+
+| Record | TTL / behavior |
+| --- | --- |
+| Minute counters | 120 seconds |
+| Daily request, byte and token counters | 48 hours |
+| Token/input accounting guards | 40 days |
+| Reservation hash | 40 days |
+| Global/session sorted-set leases | 180 seconds; members expire according to the renewed 90-second provider lease |
+| Session record | 30 minutes |
+| Turnstile token replay claim | 10 minutes |
+| Accounting block latch | No expiry; operator action required |
+
+A valid terminal provider response with usage settles to actual tokens, including usage above the reservation. A confirmed terminal response without usage retains the maximum reservation and releases concurrency. A timeout, cancellation or network interruption has uncertain remote outcome: retain reserved tokens and let the bounded concurrency lease expire; never assume lease expiry means provider usage was zero. Refunds are permitted only when execution is confirmed never invoked and Redis confirms the reservation state. Settlement/refund is identity-bound and idempotent, and Lua checks for underflow/missing counters before modifying them.
+
+If accounting keys/guards unexpectedly disappear or counters are inconsistent, the script sets `assistant:accounting:blocked` and rejects further reservations. Keep the emergency switch disabled while investigating counters, guards and reservation state in the same namespace. Reconcile against trusted provider usage; do not lower or recreate a counter based only on the block reason. Delete the accounting-block key through trusted Redis administration only after verifying all affected records. A missing accounting value never authorizes more requests.
+
+The chat handler has a 50-second end-to-end deadline, reserves time for final Redis settlement, and exports `maxDuration = 60`. The provider timeout is dynamically bounded by the remaining time and capped at eight seconds.
 
 ## Emergency shutdown
 
-The application has no public administrative endpoint. Using trusted Upstash administration tools, create this namespaced key with value exactly `enabled` to allow a configured production assistant to reserve a request:
+There is no public administrative endpoint. Using trusted Upstash administration tools, set this namespaced key to exactly `enabled` only after all activation gates are accepted:
 
 ```text
 dual-edge:production:<INTEGRATIONS_NAMESPACE>:v1:assistant:emergency
 ```
 
-The key is checked in the atomic reservation and again immediately before transitioning a reservation to provider-started. A missing key or any other value blocks requests. To shut down new work, delete the key or change its value away from `enabled`. Calls already marked started may still finish; do not assume the switch cancels an active OpenAI request. Do not expose the Redis token or key management to a browser.
+Reservation and the immediately pre-provider-start Lua script both check the switch. An absent key or any other value blocks provider invocation. To disable new work, delete the key or change its value away from `enabled`. Requests already started may still complete. Do not expose Redis credentials or switch administration to a browser.
 
-## Real Redis integration tests
+## Isolated Redis tests
 
-Run `npm run test:assistant:redis` on a machine with `redis-server` available on `PATH`. The runner starts a temporary, loopback-only Redis process on a dynamically selected non-default port with persistence disabled, assigns a random `assistant-test-*` namespace, runs real Lua integration tests, and terminates that isolated server. Tests scan/delete only keys matching their unique namespace; they never issue `FLUSHDB`/`FLUSHALL` and will not connect to a configured production Redis. If `redis-server` is missing, the command exits nonzero and explicitly reports that the tests were not run.
+Run `npm run test:assistant:redis` on a machine with `redis-server` on `PATH`. The runner creates a loopback-only Redis process with persistence disabled on an automatically selected non-default port, sets a random `assistant-test-*` namespace, executes the production Lua scripts and stops the server. Tests delete only keys matching that unique namespace; they do not call `FLUSHDB` or connect to configured application Redis. If `redis-server` is unavailable, the command exits nonzero and explicitly reports that real-Redis tests were not run.
 
-## Validation boundary
-
-The standard `npm test` suite retains its mocked Redis/provider tests. The separate command above executes the production Lua scripts against an isolated real Redis process. No production service or paid provider is used by either suite. Do not activate production AI until the real Redis tests, operational credentials, provider configuration, and outstanding Phase 7/8 factual-grounding work are independently verified. Existing README factual-validation blockers remain open.
+No paid provider request is made by unit, local evaluation or Redis integration tests.

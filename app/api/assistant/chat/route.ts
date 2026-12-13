@@ -1,8 +1,5 @@
 import "server-only";
 
-import { ASSISTANT_MODELS, getAssistantConfiguration } from "@/lib/assistant/config";
-import { estimateAssistantCost, recordAssistantUsage, reserveAssistantBudget } from "@/lib/assistant/limits";
-import { assistantKnowledge } from "@/lib/assistant/knowledge";
 import {
   isPublicRoleId,
   parseAssistantRequest,
@@ -10,33 +7,42 @@ import {
   ASSISTANT_OUTPUT_TOKENS,
   getAssistantOutputSchema,
 } from "@/lib/assistant/core";
-import { openAIAssistantProvider } from "@/lib/assistant/provider";
-import { executeAssistantRequest, prepareAssistantRequest } from "@/lib/assistant/service";
+import { getAssistantConfiguration, getOllamaDevelopmentConfig } from "@/lib/assistant/config";
+import { assistantKnowledge } from "@/lib/assistant/knowledge";
+import { groqAssistantProvider, ollamaAssistantProvider } from "@/lib/assistant/provider";
+import {
+  executeAssistantRequest,
+  prepareAssistantRequest,
+  prepareBoundedPublicProviderRequest,
+} from "@/lib/assistant/service";
+import { generateLocalAssistantReply, prepareLocalAssistantRequest } from "@/lib/assistant/local-answer";
+import { prepareCanonicalExternalRequest, type CanonicalExternalRequest } from "@/lib/assistant/privacy";
 import { getEligibleStaticResumeVariants } from "@/lib/resume-variants";
-import { authorizeEvaluationEstimate, EVALUATION_REQUEST_BYTES, reserveEvaluationEstimate } from "@/lib/assistant/evaluation-access";
-import { getEvaluationFingerprint } from "@/lib/assistant/evaluation-fingerprint";
 import { readLimitedBody } from "@/lib/security/request-body";
 import { getAssistantProductionConfig } from "@/lib/assistant/production-config";
 import { contactRedis, redisKey } from "@/lib/integrations/redis";
 import { requestIdentity } from "@/lib/security/request-identity";
 import { ASSISTANT_SESSION_COOKIE, validateAssistantSession } from "@/lib/assistant/production-session";
+import { reserveAssistantBudget } from "@/lib/assistant/limits";
 import {
   markAssistantProviderStarted,
   refundConfirmedUninvokedAssistantReservation,
   refundUnstartedAssistantReservation,
   reserveProductionAssistantBudget,
+  retainTerminalUnknownAssistantUsage,
   retainUncertainAssistantReservation,
   settleAssistantReservation,
-  estimateMicrodollars,
-  retainTerminalUnknownAssistantUsage,
 } from "@/lib/assistant/production-budget";
+import type { AssistantReply, AssistantRequest, AssistantResponseMode } from "@/types/assistant";
+import type { AssistantProductionConfig } from "@/lib/assistant/production-config";
+import type { ProductionReservation } from "@/lib/assistant/production-budget";
+import type { LocalAssistantResult } from "@/lib/assistant/local-answer";
+import type { PreparedAssistantRequest } from "@/lib/assistant/service";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 const REQUEST_DEADLINE_MS = 50_000;
-const PROVIDER_TIMEOUT_MS = 20_000;
 const ACCOUNTING_RESERVE_MS = 5_000;
-const REDIS_START_TIMEOUT_MS = 5_000;
 
 function jsonResponse(body: unknown, status: number, retryAfter?: number): Response {
   const headers = new Headers({
@@ -50,88 +56,221 @@ function jsonResponse(body: unknown, status: number, retryAfter?: number): Respo
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-export async function POST(request: Request) {
-  const requestDeadline = Date.now() + REQUEST_DEADLINE_MS;
-  const requestSignal = AbortSignal.any([request.signal, AbortSignal.timeout(REQUEST_DEADLINE_MS)]);
-  return handleAssistantPost(request, requestSignal, requestDeadline);
+function responseFor(local: LocalAssistantResult, mode: AssistantResponseMode = local.responseMode): Response {
+  return jsonResponse({ ...local.reply, responseMode: mode }, 200);
 }
 
-async function handleAssistantPost(request: Request, requestSignal: AbortSignal, requestDeadline: number) {
-  const isEstimate = request.headers.get("x-assistant-estimate") === "1";
-  if (process.env.NODE_ENV === "production" && isEstimate) {
-    return jsonResponse({ error: "Evaluation estimates are unavailable." }, 403);
-  }
-  const configuration = getAssistantConfiguration();
-  if (!configuration.enabled) {
-    return jsonResponse({
-      error: configuration.reason === "production-guard"
-        ? "The assistant is disabled until shared production abuse and budget controls are configured."
-        : "The assistant is not configured.",
-    }, 503);
-  }
+function localFallback(local: LocalAssistantResult): Response {
+  return jsonResponse({
+    ...local.reply,
+    answer: `Advanced AI is unavailable for this request because verification, provider, Redis, or free-quota checks did not pass. This deterministic local response is limited to public portfolio evidence. ${local.reply.answer}`,
+    responseMode: "local-fallback",
+  }, 200);
+}
 
-  if (isEstimate && !authorizeEvaluationEstimate(request.headers.get("x-assistant-evaluation-secret"))) {
-    return jsonResponse({ error: "Evaluation estimates are unavailable." }, 403);
-  }
-  const productionConfig = process.env.NODE_ENV === "production" ? getAssistantProductionConfig() : null;
-  if (process.env.NODE_ENV === "production" && !productionConfig) {
-    return jsonResponse({ error: "The assistant is temporarily unavailable." }, 503);
-  }
+function estimatePreparedInput(prepared: PreparedAssistantRequest): { inputBytes: number; inputTokens: number } {
+  const byteCount = new TextEncoder().encode(JSON.stringify({
+    model: prepared.request.mode,
+    instructions: prepared.instructions,
+    input: prepared.input,
+    schema: getAssistantOutputSchema(prepared.request.mode),
+  })).length;
+  return { inputBytes: byteCount, inputTokens: byteCount + 256 };
+}
+
+function readSessionCookie(request: Request): string | null {
+  return request.headers.get("cookie")?.split(";").map((part) => part.trim())
+    .find((part) => part.startsWith(`${ASSISTANT_SESSION_COOKIE}=`))
+    ?.slice(ASSISTANT_SESSION_COOKIE.length + 1) ?? null;
+}
+
+async function tryProductionGroq(
+  request: Request,
+  canonical: CanonicalExternalRequest,
+  config: AssistantProductionConfig,
+  signal: AbortSignal,
+  deadline: number,
+): Promise<{ reply: AssistantReply } | { sessionExpired: true } | null> {
+  const parsed = canonical.request;
+  if (canonical.classification !== "public-canonical" || !parsed) return null;
   const origin = request.headers.get("origin");
-  if ((productionConfig && (!origin || !productionConfig.origins.includes(origin))) ||
-      (origin && origin !== new URL(request.url).origin)) {
-    return jsonResponse({ error: "Cross-origin requests are not accepted." }, 403);
-  }
-  let productionIdentity = "";
+  if (!origin || !config.origins.includes(origin) || origin !== new URL(request.url).origin) return null;
+
+  const identity = requestIdentity(request, config.identitySecret);
   let sessionDigest = "";
   let productionRedis: ReturnType<typeof contactRedis> | null = null;
-  if (productionConfig) {
-    productionRedis = contactRedis(productionConfig);
-    productionIdentity = requestIdentity(request, productionConfig.identitySecret);
-    const cookie = request.headers.get("cookie")?.split(";").map((part) => part.trim())
-      .find((part) => part.startsWith(`${ASSISTANT_SESSION_COOKIE}=`))?.slice(ASSISTANT_SESSION_COOKIE.length + 1) ?? null;
-    const validation = await validateAssistantSession(cookie, productionIdentity, productionConfig.sessionSecret, async (digest) => {
-      sessionDigest = digest;
-      const value = await productionRedis!.get<string>(redisKey(productionConfig, `assistant:session:${digest}`));
-      return typeof value === "string" ? value : null;
+  let reservation: ProductionReservation | null = null;
+  let providerStarted = false;
+  let providerInvoked = false;
+  let providerTerminal = false;
+  const usage: { value: { inputTokens: number; outputTokens: number } | null } = { value: null };
+
+  try {
+    productionRedis = contactRedis(config);
+    const validation = await validateAssistantSession(
+      readSessionCookie(request),
+      identity,
+      config.sessionSecret,
+      async (digest) => {
+        sessionDigest = digest;
+        const value = await productionRedis!.get<string>(redisKey(config, `assistant:session:${digest}`));
+        return typeof value === "string" ? value : null;
+      },
+    );
+    if (validation === "invalid") return { sessionExpired: true };
+    if (validation !== "valid" || !sessionDigest || signal.aborted) return null;
+
+    const prepared = prepareBoundedPublicProviderRequest(
+      prepareAssistantRequest(parsed, assistantKnowledge, getEligibleStaticResumeVariants),
+    );
+    const estimated = estimatePreparedInput(prepared);
+    if (estimated.inputTokens > config.limits.inputTokensPerRequest ||
+        deadline - Date.now() < config.timeoutMs + ACCOUNTING_RESERVE_MS) return null;
+
+    const maxOutputTokens = Math.min(
+      ASSISTANT_OUTPUT_TOKENS[parsed.mode],
+      config.limits.outputTokensPerRequest,
+    );
+    const reserved = await reserveProductionAssistantBudget(productionRedis, config, {
+      identity,
+      session: sessionDigest,
+      inputBytes: estimated.inputBytes,
+      inputTokens: estimated.inputTokens,
+      maxOutputTokens,
     });
-    if (validation !== "valid") {
-      return jsonResponse({
-        code: validation === "invalid" ? "session_expired" : "service_unavailable",
-        error: validation === "invalid" ? "Your secure assistant session expired. Verify again to continue." : "The assistant is temporarily unavailable.",
-      }, validation === "invalid" ? 401 : 503);
+    if (!reserved.ok) return null;
+    reservation = reserved.reservation;
+
+    if (signal.aborted || deadline - Date.now() < config.timeoutMs + ACCOUNTING_RESERVE_MS) {
+      await refundUnstartedAssistantReservation(productionRedis, config, reservation, identity, sessionDigest);
+      reservation = null;
+      return null;
     }
-    if (!sessionDigest) return jsonResponse({ error: "The assistant is temporarily unavailable." }, 503);
+
+    const start = await markAssistantProviderStarted(
+      productionRedis, config, identity, sessionDigest, reservation.id,
+    );
+    if (start !== "started") {
+      if (start !== "duplicate") {
+        await refundUnstartedAssistantReservation(productionRedis, config, reservation, identity, sessionDigest);
+      }
+      reservation = null;
+      return null;
+    }
+    providerStarted = true;
+
+    const timeoutMs = Math.min(config.timeoutMs, deadline - Date.now() - ACCOUNTING_RESERVE_MS);
+    if (signal.aborted || timeoutMs < 1_000) {
+      await refundConfirmedUninvokedAssistantReservation(productionRedis, config, reservation, identity, sessionDigest);
+      reservation = null;
+      return null;
+    }
+
+    providerInvoked = true;
+    const reply = await executeAssistantRequest(
+      prepared,
+      groqAssistantProvider,
+      config.model,
+      signal,
+      (inputTokensUsed, outputTokensUsed) => {
+        usage.value = { inputTokens: inputTokensUsed, outputTokens: outputTokensUsed };
+      },
+      () => { providerTerminal = true; },
+      timeoutMs,
+    );
+    if (reply.answer.length > ASSISTANT_LIMITS.responseCharacters) throw new Error("Invalid assistant response.");
+    if (usage.value) {
+      if (!await settleAssistantReservation(productionRedis, config, reservation, identity, sessionDigest, usage.value)) {
+        throw new Error("Could not settle provider token usage.");
+      }
+    } else if (!await retainTerminalUnknownAssistantUsage(productionRedis, config, reservation, identity, sessionDigest)) {
+      throw new Error("Could not settle a terminal response without usage.");
+    }
+    reservation = null;
+    return { reply };
+  } catch (error) {
+    if (reservation && productionRedis) {
+      try {
+        if (providerInvoked) {
+          if (usage.value) await settleAssistantReservation(productionRedis, config, reservation, identity, sessionDigest, usage.value);
+          else if (providerTerminal) await retainTerminalUnknownAssistantUsage(productionRedis, config, reservation, identity, sessionDigest);
+          else await retainUncertainAssistantReservation(productionRedis, config, reservation, identity, sessionDigest);
+        } else if (providerStarted) {
+          await refundConfirmedUninvokedAssistantReservation(productionRedis, config, reservation, identity, sessionDigest);
+        } else {
+          await refundUnstartedAssistantReservation(productionRedis, config, reservation, identity, sessionDigest);
+        }
+      } catch {
+        console.error("Dual Edge token accounting is unavailable.");
+      }
+    }
+    console.error("Dual Edge Groq request failed.", error instanceof Error ? error.name : "UnknownError");
+    return null;
   }
-  if (requestSignal.aborted) {
-    return jsonResponse({ code: "request_cancelled", error: "The assistant request was cancelled or exceeded its time limit." }, 408);
+}
+
+async function tryDevelopmentOllama(
+  parsed: AssistantRequest,
+  signal: AbortSignal,
+  deadline: number,
+): Promise<AssistantReply | null> {
+  const config = getOllamaDevelopmentConfig();
+  if (!config || signal.aborted) return null;
+  const prepared = prepareAssistantRequest(parsed, assistantKnowledge, getEligibleStaticResumeVariants);
+  const { inputTokens } = estimatePreparedInput(prepared);
+  const outputTokens = Math.min(ASSISTANT_OUTPUT_TOKENS[parsed.mode], 500);
+  const budget = reserveAssistantBudget(inputTokens, outputTokens);
+  if (!budget.allowed || inputTokens > 4_000 || deadline - Date.now() < config.timeoutMs + ACCOUNTING_RESERVE_MS) {
+    if (budget.allowed) budget.release();
+    return null;
+  }
+  const usage: { value: { inputTokens: number; outputTokens: number } | null } = { value: null };
+  try {
+    const reply = await executeAssistantRequest(
+      prepared,
+      ollamaAssistantProvider,
+      config.model,
+      signal,
+      (inputTokensUsed, outputTokensUsed) => {
+        usage.value = { inputTokens: inputTokensUsed, outputTokens: outputTokensUsed };
+      },
+      undefined,
+      Math.min(config.timeoutMs, deadline - Date.now() - ACCOUNTING_RESERVE_MS),
+    );
+    if (usage.value) budget.settle(usage.value.inputTokens, usage.value.outputTokens);
+    else budget.retain();
+    return reply;
+  } catch (error) {
+    if (usage.value) budget.settle(usage.value.inputTokens, usage.value.outputTokens);
+    else budget.retain();
+    console.error("Dual Edge local model request failed.", error instanceof Error ? error.name : "UnknownError");
+    return null;
+  }
+}
+
+export async function POST(request: Request) {
+  const deadline = Date.now() + REQUEST_DEADLINE_MS;
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(REQUEST_DEADLINE_MS)]);
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return jsonResponse({ error: "Cross-origin requests are not accepted." }, 403);
   }
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     return jsonResponse({ error: "Send a JSON request." }, 415);
   }
-  const maximumBytes = isEstimate ? EVALUATION_REQUEST_BYTES : ASSISTANT_LIMITS.requestBytes;
-  const declaredLength = Number(request.headers.get("content-length") ?? 0);
-  if (declaredLength > maximumBytes) {
-    return jsonResponse({ error: "The request is too large." }, 413);
-  }
-
-  if (isEstimate) {
-    const retryAfter = reserveEvaluationEstimate();
-    if (retryAfter !== null) return jsonResponse({ error: "Evaluation estimate limit reached." }, 429, retryAfter);
-  }
+  const configuration = getAssistantConfiguration();
+  if (!configuration.enabled) return jsonResponse({ error: "Local assistant functionality is disabled." }, 503);
 
   let bodyRead: Awaited<ReturnType<typeof readLimitedBody>>;
   try {
-    bodyRead = await readLimitedBody(request, maximumBytes, requestSignal);
+    bodyRead = await readLimitedBody(request, ASSISTANT_LIMITS.requestBytes, signal);
   } catch {
-    if (requestSignal.aborted) {
-      return jsonResponse({ code: "request_cancelled", error: "The assistant request was cancelled or exceeded its time limit." }, 408);
-    }
-    return jsonResponse({ error: "The request body could not be read." }, 400);
+    return jsonResponse({
+      code: signal.aborted ? "request_cancelled" : "invalid_request",
+      error: signal.aborted ? "The request was cancelled or exceeded its time limit." : "The request body could not be read.",
+    }, signal.aborted ? 408 : 400);
   }
-  if ("tooLarge" in bodyRead) {
-    return jsonResponse({ error: "The request is too large." }, 413);
-  }
+  if ("tooLarge" in bodyRead) return jsonResponse({ error: "The request is too large." }, 413);
 
   let body: unknown;
   try {
@@ -139,185 +278,40 @@ async function handleAssistantPost(request: Request, requestSignal: AbortSignal,
   } catch {
     return jsonResponse({ error: "The request body must be valid JSON." }, 400);
   }
-  const parsedRequest = parseAssistantRequest(body, (value) =>
-    isPublicRoleId(value, assistantKnowledge.roles),
-  );
-  if (!parsedRequest) {
-    return jsonResponse({ error: "The assistant request is invalid or exceeds its limits." }, 400);
+  const parsed = parseAssistantRequest(body, (value) => isPublicRoleId(value, assistantKnowledge.roles));
+  if (!parsed) return jsonResponse({ error: "The assistant request is invalid or exceeds its limits." }, 400);
+
+  let local: LocalAssistantResult;
+  try {
+    const prepared = prepareLocalAssistantRequest(parsed, assistantKnowledge, getEligibleStaticResumeVariants);
+    local = generateLocalAssistantReply(prepared, assistantKnowledge);
+  } catch (error) {
+    console.error("Dual Edge local portfolio response failed.", error instanceof Error ? error.name : "UnknownError");
+    return jsonResponse({ error: "The public portfolio information is temporarily unavailable." }, 503);
   }
 
-  let prepared;
-  try {
-    prepared = prepareAssistantRequest(parsedRequest, assistantKnowledge, getEligibleStaticResumeVariants);
-  } catch (error) {
-    console.error("Dual Edge assistant preparation failed.", error instanceof Error ? error.name : "UnknownError");
-    return jsonResponse({ error: "The public portfolio context could not be prepared." }, 500);
-  }
-  const prices = ASSISTANT_MODELS[configuration.model];
-  const inputBytes = new TextEncoder().encode(JSON.stringify({
-    model: configuration.model,
-    instructions: prepared.instructions,
-    input: prepared.input,
-    schema: getAssistantOutputSchema(parsedRequest.mode),
-  })).length + 2_048;
-  if (isEstimate) {
-    let fingerprint;
-    try {
-      fingerprint = await getEvaluationFingerprint(assistantKnowledge, configuration.model);
-    } catch (error) {
-      console.error("Dual Edge evaluation fingerprint failed.", error instanceof Error ? error.name : "UnknownError");
-      return jsonResponse({ error: "Evaluation metadata could not be prepared." }, 500);
-    }
-    return jsonResponse({
-      estimatedUsd: estimateAssistantCost(inputBytes, ASSISTANT_OUTPUT_TOKENS[parsedRequest.mode], prices.inputPrice, prices.outputPrice),
-      inputBytes,
-      outputTokens: ASSISTANT_OUTPUT_TOKENS[parsedRequest.mode],
-      model: configuration.model,
-      fingerprint,
-    }, 200);
-  }
-  if (productionConfig && productionRedis) {
-    if (requestSignal.aborted || requestDeadline - Date.now() <
-        REDIS_START_TIMEOUT_MS + PROVIDER_TIMEOUT_MS + ACCOUNTING_RESERVE_MS) {
-      return jsonResponse({ code: "service_unavailable", error: "The assistant request could not start within its execution window." }, 503);
-    }
-    const estimateMicro = estimateMicrodollars(inputBytes, ASSISTANT_OUTPUT_TOKENS[parsedRequest.mode],
-      prices.inputPrice, prices.outputPrice);
-    let reserved;
-    try {
-      reserved = await reserveProductionAssistantBudget(productionRedis, productionConfig, {
-        identity: productionIdentity, session: sessionDigest, inputBytes, estimateMicrodollars: estimateMicro,
-      });
-    } catch (error) {
-      console.error("Dual Edge production reservation unavailable.", error instanceof Error ? error.name : "UnknownError");
-      return jsonResponse({ code: "service_unavailable", error: "The assistant is temporarily unavailable." }, 503);
-    }
-    if (!reserved.ok) {
-      const exhausted = reserved.reason === "daily_spend" || reserved.reason === "monthly_spend" ||
-        reserved.reason === "global_day" || reserved.reason === "input_day";
-      if (reserved.reason === "invalid_session") {
-        return jsonResponse({ code: "session_expired", error: "Your secure assistant session expired. Verify again to continue." }, 401);
-      }
-      const unavailable = reserved.reason === "accounting_blocked";
-      return jsonResponse({
-        code: unavailable ? "service_unavailable" :
-          exhausted ? "budget_exhausted" : reserved.reason === "disabled" ? "emergency_disabled" : "rate_limited",
-        error: unavailable ? "The assistant is temporarily unavailable." :
-          exhausted ? "The assistant allowance is exhausted for now." :
-          reserved.reason === "disabled" ? "The assistant is temporarily disabled." : "The assistant request limit was reached.",
-      }, unavailable || reserved.reason === "disabled" ? 503 : 429,
-      reserved.retryAfter);
-    }
-    if (requestSignal.aborted || requestDeadline - Date.now() <
-        REDIS_START_TIMEOUT_MS + PROVIDER_TIMEOUT_MS + ACCOUNTING_RESERVE_MS) {
-      const refunded = await refundUnstartedAssistantReservation(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest);
-      if (!refunded) {
-        console.error("Dual Edge pre-provider cancellation refund was not confirmed.");
-      }
-      return jsonResponse({ code: "service_unavailable", error: "The assistant request could not start within its execution window." }, 503);
-    }
-    let providerStarted = false;
-    let providerInvoked = false;
-    let usage: { inputTokens: number; outputTokens: number } | null = null;
-    let providerTerminal = false;
-    try {
-      const startResult = await markAssistantProviderStarted(productionRedis, productionConfig, productionIdentity, sessionDigest, reserved.reservation.id);
-      if (startResult !== "started") {
-        if (startResult !== "duplicate") {
-          const refunded = await refundUnstartedAssistantReservation(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest);
-          if (!refunded) console.error("Dual Edge rejected reservation refund was not confirmed.");
-        }
-        if (startResult === "invalid_session") {
-          return jsonResponse({ code: "session_expired", error: "Your secure assistant session expired. Verify again to continue." }, 401);
-        }
+  if (request.headers.get("x-assistant-local-only") === "true") return responseFor(local);
+
+  if (process.env.NODE_ENV === "production") {
+    const productionConfig = getAssistantProductionConfig();
+    if (productionConfig) {
+      const canonical = prepareCanonicalExternalRequest(parsed, assistantKnowledge);
+      if (canonical.classification !== "public-canonical") return responseFor(local);
+      const result = await tryProductionGroq(request, canonical, productionConfig, signal, deadline);
+      if (result && "sessionExpired" in result) {
         return jsonResponse({
-          code: startResult === "disabled" ? "emergency_disabled" : "service_unavailable",
-          error: startResult === "disabled" ? "The assistant is temporarily disabled." : "The assistant request could not start.",
-        }, startResult === "disabled" ? 503 : 503);
+          code: "session_expired",
+          error: "The assistant verification session expired. Verify again, then retry your question.",
+        }, 401);
       }
-      providerStarted = true;
-      if (requestSignal.aborted) {
-        const refunded = await refundConfirmedUninvokedAssistantReservation(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest);
-        if (!refunded) console.error("Dual Edge cancelled pre-invocation refund was not confirmed.");
-        return jsonResponse({ code: "request_cancelled", error: "The request was cancelled before contacting the assistant." }, 408);
-      }
-      const providerTimeoutMs = Math.min(PROVIDER_TIMEOUT_MS, requestDeadline - Date.now() - ACCOUNTING_RESERVE_MS);
-      if (providerTimeoutMs < 1_000) {
-        const refunded = await refundConfirmedUninvokedAssistantReservation(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest);
-        if (!refunded) console.error("Dual Edge expired pre-invocation refund was not confirmed.");
-        return jsonResponse({ code: "service_unavailable", error: "The assistant request exceeded its execution window." }, 503);
-      }
-      providerInvoked = true;
-      const reply = await executeAssistantRequest(
-        prepared,
-        openAIAssistantProvider,
-        productionConfig.model,
-        requestSignal,
-        (inputTokens, outputTokens) => {
-          usage = { inputTokens, outputTokens };
-          recordAssistantUsage(inputTokens, outputTokens);
-        },
-        () => { providerTerminal = true; },
-        providerTimeoutMs,
-      );
-      if (reply.answer.length > ASSISTANT_LIMITS.responseCharacters) throw new Error("Invalid assistant response.");
-      if (!usage) {
-        const retained = await retainTerminalUnknownAssistantUsage(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest);
-        if (!retained) throw new Error("Could not release concurrency lease.");
-      } else {
-        const settled = await settleAssistantReservation(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest, usage);
-        if (!settled) throw new Error("Could not settle provider usage.");
-      }
-      return jsonResponse(reply, 200);
-    } catch (error) {
-      if (!providerInvoked) {
-        try {
-          const refunded = providerStarted
-            ? await refundConfirmedUninvokedAssistantReservation(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest)
-            : await refundUnstartedAssistantReservation(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest) ||
-              await refundConfirmedUninvokedAssistantReservation(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest);
-          if (!refunded) console.error("Dual Edge pre-invocation reservation refund was not confirmed.");
-        } catch {
-          console.error("Dual Edge unstarted reservation refund unavailable.");
-        }
-      }
-      if (providerInvoked) {
-        try {
-          if (usage) await settleAssistantReservation(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest, usage);
-          else if (providerTerminal) await retainTerminalUnknownAssistantUsage(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest);
-          else await retainUncertainAssistantReservation(productionRedis, productionConfig, reserved.reservation, productionIdentity, sessionDigest);
-        } catch {
-          console.error("Dual Edge production settlement unavailable.");
-        }
-      }
-      console.error("Dual Edge production assistant request failed.", error instanceof Error ? error.name : "UnknownError");
-      return jsonResponse({ code: "provider_unavailable", error: "The assistant could not complete this request. Please try again." }, 502);
+      return result
+        ? jsonResponse({ ...result.reply, responseMode: "external-generative" }, 200)
+        : localFallback(local);
     }
+  } else {
+    const reply = await tryDevelopmentOllama(parsed, signal, deadline);
+    if (reply) return jsonResponse({ ...reply, responseMode: "local-generative" }, 200);
   }
 
-  const budget = reserveAssistantBudget(inputBytes, Date.now(), {
-    outputTokens: ASSISTANT_OUTPUT_TOKENS[parsedRequest.mode],
-    inputPrice: prices.inputPrice,
-    outputPrice: prices.outputPrice,
-  });
-  if (!budget.allowed) {
-    return jsonResponse(
-      { error: "The local assistant request budget has been reached. Try again later." },
-      429,
-      budget.retryAfterSeconds,
-    );
-  }
-
-  try {
-    const reply = await executeAssistantRequest(prepared, openAIAssistantProvider, configuration.model, request.signal, recordAssistantUsage);
-    if (reply.answer.length > ASSISTANT_LIMITS.responseCharacters) {
-      return jsonResponse({ error: "The assistant response exceeded its limit." }, 502);
-    }
-    return jsonResponse(reply, 200);
-  } catch (error) {
-    console.error("Dual Edge assistant request failed.", error instanceof Error ? error.name : "UnknownError");
-    return jsonResponse({ error: "The assistant could not complete this request. Please try again." }, 502);
-  } finally {
-    budget.release();
-  }
+  return responseFor(local);
 }

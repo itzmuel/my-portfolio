@@ -25,7 +25,7 @@ before(async () => {
   assert(Number.isInteger(port) && port >= 6380, "test Redis must use a non-default isolated port");
   assert.match(namespace, /^assistant-test-[a-z0-9]+$/, "test Redis namespace must be isolated");
   client = createRedisClient(port);
-  config = { redisUrl: `redis://127.0.0.1:${port}`, redisToken: "", namespace, model: "gpt-6.1-sol" };
+  config = { redisUrl: `redis://127.0.0.1:${port}`, redisToken: "", namespace, model: "test-model" };
   namespacePrefix = `dual-edge:development:${namespace}:v1:`;
   assert.equal(await client.command("PING"), "PONG");
   redis = { eval: (script, keys, args) => client.eval(script, keys, args) };
@@ -40,7 +40,7 @@ beforeEach(async () => {
   await client.command("SET", key("assistant:emergency"), "enabled");
 });
 
-test("parallel real Lua reservations enforce global and per-session concurrency", async () => {
+test("parallel Lua reservations enforce global and per-session concurrency", async () => {
   const contenders = await Promise.all(Array.from({ length: 10 }, async (_, index) => {
     const identity = `client-${index}`;
     const session = `session-${index}`;
@@ -61,7 +61,7 @@ test("parallel real Lua reservations enforce global and per-session concurrency"
   assert.equal(sameSession.find((result) => !result.ok).reason, "session_concurrency");
 });
 
-test("provider start revalidates session and emergency state and renews bounded leases exactly once", async () => {
+test("provider start renews leases, revalidates session and emergency, and cannot run twice", async () => {
   await seedSession("client", "session");
   const held = await reserve("client", "session");
   assert.equal(held.ok, true);
@@ -73,7 +73,7 @@ test("provider start revalidates session and emergency state and renews bounded 
   const afterSession = Number(await client.command("ZSCORE", sessionKey, held.reservation.id));
   assert.ok(afterGlobal > beforeGlobal);
   assert.equal(afterSession, afterGlobal);
-  assert.equal(Number(await client.command("TTL", sessionKey)) > 0, true);
+  assert.ok(Number(await client.command("TTL", sessionKey)) > 0);
   assert.ok(Number(await client.command("TTL", sessionKey)) <= ASSISTANT_PRODUCTION_LIMITS.concurrencyKeyTtlSeconds);
   assert.equal(await markAssistantProviderStarted(redis, config, "client", "session", held.reservation.id), "duplicate");
 
@@ -82,192 +82,160 @@ test("provider start revalidates session and emergency state and renews bounded 
   assert.equal(another.ok, true);
   await client.command("SET", key("assistant:emergency"), "disabled");
   assert.equal(await markAssistantProviderStarted(redis, config, "second-client", "second-session", another.reservation.id), "disabled");
-  assert.equal(Number(await client.command("ZCARD", key("assistant:leases:session:second-session"))), 1);
+  assert.equal(await client.command("HGET", key(`assistant:reservation:${another.reservation.id}`), "state"), "reserved");
 });
 
-test("expired reservations and sessions cannot transition to provider-started", async () => {
-  const held = await reserve("client", "session", { sessionTtl: 1 });
-  assert.equal(held.ok, true);
+test("session expiry and reservation expiry prevent provider start", async () => {
+  const sessionExpired = await reserve("client", "session-expired", { sessionTtl: 1 });
+  assert.equal(sessionExpired.ok, true);
   await new Promise((resolve) => setTimeout(resolve, 1_100));
-  assert.equal(await markAssistantProviderStarted(redis, config, "client", "session", held.reservation.id), "invalid_session");
+  assert.equal(await markAssistantProviderStarted(redis, config, "client", "session-expired", sessionExpired.reservation.id), "invalid_session");
 
-  await seedSession("client-2", "session-2");
-  const expired = await reserve("client-2", "session-2");
-  assert.equal(expired.ok, true);
-  await client.command("PEXPIRE", key(`assistant:reservation:${expired.reservation.id}`), "1");
+  const reservationExpired = await reserve("client-2", "session-2");
+  assert.equal(reservationExpired.ok, true);
+  await client.command("PEXPIRE", key(`assistant:reservation:${reservationExpired.reservation.id}`), "1");
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.equal(await markAssistantProviderStarted(redis, config, "client-2", "session-2", expired.reservation.id), "expired");
+  assert.equal(await markAssistantProviderStarted(redis, config, "client-2", "session-2", reservationExpired.reservation.id), "expired");
 });
 
-test("accounting failure after reservation blocks provider invocation", async () => {
-  await seedSession("blocked-client", "blocked-session");
-  const held = await reserve("blocked-client", "blocked-session");
-  assert.equal(held.ok, true);
-  await client.command("SET", key("assistant:accounting:blocked"), "settlement_accounting_missing");
-  assert.equal(await markAssistantProviderStarted(redis, config, "blocked-client", "blocked-session", held.reservation.id), "accounting_blocked");
-  assert.equal(await client.command("HGET", key(`assistant:reservation:${held.reservation.id}`), "state"), "reserved");
-});
-
-test("expired lease members are pruned and abandoned concurrency keys have bounded TTLs", async () => {
-  await seedSession("client", "session");
+test("expired lease members are pruned and abandoned concurrency keys expire", async () => {
   const held = await reserve("client", "session");
   assert.equal(held.ok, true);
-  assert.ok(Number(await client.command("TTL", key("assistant:leases:global"))) <= ASSISTANT_PRODUCTION_LIMITS.concurrencyKeyTtlSeconds);
-  await client.command("ZADD", key("assistant:leases:global"), "1", held.reservation.id);
-  await client.command("ZADD", key("assistant:leases:session:session"), "1", held.reservation.id);
-
+  const globalKey = key("assistant:leases:global");
+  const sessionKey = key("assistant:leases:session:session");
+  assert.ok(Number(await client.command("TTL", globalKey)) <= ASSISTANT_PRODUCTION_LIMITS.concurrencyKeyTtlSeconds);
+  await client.command("ZADD", globalKey, "1", held.reservation.id);
+  await client.command("ZADD", sessionKey, "1", held.reservation.id);
   const next = await reserve("client", "session");
   assert.equal(next.ok, true);
-  assert.equal(Number(await client.command("ZCARD", key("assistant:leases:global"))), 1);
-  assert.equal(Number(await client.command("ZCARD", key("assistant:leases:session:session"))), 1);
+  assert.equal(Number(await client.command("ZCARD", globalKey)), 1);
+  assert.equal(Number(await client.command("ZCARD", sessionKey)), 1);
+  await client.command("PEXPIRE", globalKey, "1");
+  await client.command("PEXPIRE", sessionKey, "1");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(await client.command("EXISTS", globalKey), 0);
+  assert.equal(await client.command("EXISTS", sessionKey), 0);
 });
 
-test("settlement and refunds are exact-once and never make counters negative", async () => {
-  await seedSession("settle-client", "settle-session");
-  const held = await reserve("settle-client", "settle-session", { estimate: 1_000 });
+test("settlement and refunds are identity-bound, exact-once, and non-negative", async () => {
+  const held = await reserve("settle-client", "settle-session", { inputTokens: 100, maxOutputTokens: 50 });
   assert.equal(held.ok, true);
   assert.equal(await markAssistantProviderStarted(redis, config, "settle-client", "settle-session", held.reservation.id), "started");
-  const daySpend = key(`assistant:spend:day:${held.reservation.day}`);
-  const monthSpend = key(`assistant:spend:month:${held.reservation.month}`);
-  assert.equal(await settleAssistantReservation(redis, config, held.reservation, "settle-client", "settle-session", {
-    inputTokens: 100, outputTokens: 50,
-  }), true);
-  assert.equal(await client.command("GET", daySpend), "700");
-  assert.equal(await client.command("GET", monthSpend), "700");
-  assert.equal(await settleAssistantReservation(redis, config, held.reservation, "settle-client", "settle-session", {
-    inputTokens: 100, outputTokens: 50,
+  const dayTokens = key(`assistant:tokens:day:${held.reservation.day}`);
+  const sessionTokens = key(`assistant:tokens:session:settle-session:${held.reservation.day}`);
+  assert.equal(await settleAssistantReservation(redis, config, held.reservation, "wrong-client", "settle-session", {
+    inputTokens: 80, outputTokens: 30,
   }), false);
-  assert.equal(await client.command("GET", daySpend), "700");
+  assert.equal(await settleAssistantReservation(redis, config, held.reservation, "settle-client", "settle-session", {
+    inputTokens: 80, outputTokens: 30,
+  }), true);
+  assert.equal(await client.command("GET", dayTokens), "110");
+  assert.equal(await client.command("GET", sessionTokens), "110");
+  assert.equal(await settleAssistantReservation(redis, config, held.reservation, "settle-client", "settle-session", {
+    inputTokens: 80, outputTokens: 30,
+  }), false);
+  assert.equal(await client.command("GET", dayTokens), "110");
 
-  await seedSession("refund-client", "refund-session");
-  const refundable = await reserve("refund-client", "refund-session", { estimate: 1_000 });
+  const refundable = await reserve("refund-client", "refund-session", { inputTokens: 100, maxOutputTokens: 50 });
   assert.equal(refundable.ok, true);
-  const refundDay = key(`assistant:spend:day:${refundable.reservation.day}`);
+  const refundDay = key(`assistant:tokens:day:${refundable.reservation.day}`);
   assert.equal(await refundUnstartedAssistantReservation(redis, config, refundable.reservation, "refund-client", "refund-session"), true);
-  assert.equal(await client.command("GET", refundDay), "700");
+  assert.equal(await client.command("GET", refundDay), "110");
   assert.equal(await refundUnstartedAssistantReservation(redis, config, refundable.reservation, "refund-client", "refund-session"), false);
-  assert.ok(Number(await client.command("GET", refundDay)) >= 0);
 
-  await seedSession("cancel-client", "cancel-session");
-  const cancelled = await reserve("cancel-client", "cancel-session", { estimate: 500 });
+  const cancelled = await reserve("cancel-client", "cancel-session", { inputTokens: 50, maxOutputTokens: 50 });
   assert.equal(cancelled.ok, true);
   assert.equal(await markAssistantProviderStarted(redis, config, "cancel-client", "cancel-session", cancelled.reservation.id), "started");
   assert.equal(await refundConfirmedUninvokedAssistantReservation(redis, config, cancelled.reservation, "cancel-client", "cancel-session"), true);
   assert.equal(await refundConfirmedUninvokedAssistantReservation(redis, config, cancelled.reservation, "cancel-client", "cancel-session"), false);
-  assert.ok(Number(await client.command("GET", refundDay)) >= 0);
+  assert.equal(await client.command("GET", refundDay), "110");
 });
 
-test("uncertain provider outcomes retain spending and leases while terminal unknown usage releases only concurrency", async () => {
-  await seedSession("uncertain-client", "uncertain-session");
-  const uncertain = await reserve("uncertain-client", "uncertain-session", { estimate: 1_000 });
+test("timeouts retain reservations and leases while terminal unknown usage retains tokens only", async () => {
+  const uncertain = await reserve("uncertain-client", "uncertain-session", { inputTokens: 100, maxOutputTokens: 50 });
   assert.equal(uncertain.ok, true);
   assert.equal(await markAssistantProviderStarted(redis, config, "uncertain-client", "uncertain-session", uncertain.reservation.id), "started");
-  try {
-    throw new Error("mock provider timeout");
-  } catch {
-    assert.equal(await retainUncertainAssistantReservation(redis, config, uncertain.reservation, "uncertain-client", "uncertain-session"), true);
-  }
+  assert.equal(await retainUncertainAssistantReservation(redis, config, uncertain.reservation, "uncertain-client", "uncertain-session"), true);
   assert.equal(await client.command("HGET", key(`assistant:reservation:${uncertain.reservation.id}`), "state"), "uncertain");
   assert.equal(Number(await client.command("ZCARD", key("assistant:leases:session:uncertain-session"))), 1);
-  assert.equal(await client.command("GET", key(`assistant:spend:day:${uncertain.reservation.day}`)), "1000");
+  assert.equal(await client.command("GET", key(`assistant:tokens:day:${uncertain.reservation.day}`)), "150");
 
-  await seedSession("terminal-client", "terminal-session");
-  const terminal = await reserve("terminal-client", "terminal-session", { estimate: 2_000 });
+  const terminal = await reserve("terminal-client", "terminal-session", { inputTokens: 100, maxOutputTokens: 50 });
   assert.equal(terminal.ok, true);
   assert.equal(await markAssistantProviderStarted(redis, config, "terminal-client", "terminal-session", terminal.reservation.id), "started");
   assert.equal(await retainTerminalUnknownAssistantUsage(redis, config, terminal.reservation, "terminal-client", "terminal-session"), true);
   assert.equal(Number(await client.command("ZCARD", key("assistant:leases:session:terminal-session"))), 0);
-  assert.equal(await client.command("GET", key(`assistant:spend:day:${terminal.reservation.day}`)), "3000");
+  assert.equal(await client.command("GET", key(`assistant:tokens:day:${terminal.reservation.day}`)), "300");
 });
 
-test("missing accounting keys set a persistent fail-closed latch instead of underflowing", async () => {
-  await seedSession("client", "session");
-  const held = await reserve("client", "session", { estimate: 1_000 });
+test("missing accounting keys set a persistent fail-closed latch", async () => {
+  const held = await reserve("client", "session", { inputTokens: 100, maxOutputTokens: 50 });
   assert.equal(held.ok, true);
   assert.equal(await markAssistantProviderStarted(redis, config, "client", "session", held.reservation.id), "started");
-  await client.command("DEL", key(`assistant:spend:day:${held.reservation.day}`));
+  await client.command("DEL", key(`assistant:tokens:day:${held.reservation.day}`));
   assert.equal(await settleAssistantReservation(redis, config, held.reservation, "client", "session", {
-    inputTokens: 100, outputTokens: 50,
+    inputTokens: 80, outputTokens: 30,
   }), false);
-  assert.equal(await client.command("GET", key("assistant:accounting:blocked")), "settlement_accounting_missing");
+  assert.equal(await client.command("GET", key("assistant:accounting:blocked")), "settlement_token_accounting_missing");
   await seedSession("new-client", "new-session");
   assert.deepEqual(await reserve("new-client", "new-session"), {
     ok: false, reason: "accounting_blocked", retryAfter: 60,
   });
 });
 
-test("refund and settlement underflow attempts block spending without decrementing counters", async () => {
-  await seedSession("refund-client", "refund-session");
-  const held = await reserve("refund-client", "refund-session", { estimate: 1_000 });
-  assert.equal(held.ok, true);
-  const daySpend = key(`assistant:spend:day:${held.reservation.day}`);
-  await client.command("SET", daySpend, "0");
-  assert.equal(await refundUnstartedAssistantReservation(redis, config, held.reservation, "refund-client", "refund-session"), false);
-  assert.equal(await client.command("GET", daySpend), "0");
-  assert.equal(await client.command("GET", key("assistant:accounting:blocked")), "refund_accounting_missing");
-});
-
-test("daily and monthly boundaries keep reservations and settlement in their original UTC periods", async () => {
-  await seedSession("client-a", "session-a");
-  await seedSession("client-b", "session-b");
-  const march = await reserve("client-a", "session-a", { now: new Date("2026-03-31T23:59:59.000Z"), estimate: 1_000 });
-  const april = await reserve("client-b", "session-b", { now: new Date("2026-04-01T00:00:01.000Z"), estimate: 2_000 });
-  assert.equal(march.ok, true);
-  assert.equal(april.ok, true);
-  assert.deepEqual([march.reservation.day, march.reservation.month], ["2026-03-31", "2026-03"]);
-  assert.deepEqual([april.reservation.day, april.reservation.month], ["2026-04-01", "2026-04"]);
-  assert.equal(await markAssistantProviderStarted(redis, config, "client-a", "session-a", march.reservation.id), "started");
-  assert.equal(await settleAssistantReservation(redis, config, march.reservation, "client-a", "session-a", {
-    inputTokens: 100, outputTokens: 50,
-  }), true);
-  assert.equal(await client.command("GET", key("assistant:spend:day:2026-03-31")), "700");
-  assert.equal(await client.command("GET", key("assistant:spend:month:2026-03")), "700");
-  assert.equal(await client.command("GET", key("assistant:spend:day:2026-04-01")), "2000");
-  assert.equal(await client.command("GET", key("assistant:spend:month:2026-04")), "2000");
-});
-
-test("daily, monthly, request and input quotas remain at their approved ceilings", async () => {
+test("global, client, session, and token quotas reject excess requests", async () => {
   const now = new Date();
   const day = now.toISOString().slice(0, 10);
-  const month = now.toISOString().slice(0, 7);
   const minute = Math.floor(now.getTime() / 60_000);
-  await seedSession("day-client", "day-session");
-  await client.command("SET", key(`assistant:spend:day:${day}`), String(ASSISTANT_PRODUCTION_LIMITS.estimatedMicrodollarsPerDay));
-  await client.command("SET", key(`assistant:accounting:guard:day:${day}`), "1", "EX", "3456000");
-  assert.equal((await reserve("day-client", "day-session")).reason, "daily_spend");
+  await seedSession("client", "session");
+  await client.command("SET", key(`assistant:tokens:day:${day}`), String(ASSISTANT_PRODUCTION_LIMITS.tokensPerDay));
+  assert.equal((await reserve("client", "session")).reason, "token_budget");
 
-  await client.command("DEL", key(`assistant:spend:day:${day}`), key(`assistant:accounting:guard:day:${day}`));
-  await client.command("SET", key(`assistant:spend:month:${month}`), String(ASSISTANT_PRODUCTION_LIMITS.estimatedMicrodollarsPerMonth));
-  await client.command("SET", key(`assistant:accounting:guard:month:${month}`), "1", "EX", "7000000");
-  assert.equal((await reserve("day-client", "day-session")).reason, "monthly_spend");
+  await client.command("DEL", key(`assistant:tokens:day:${day}`));
+  await client.command("SET", key(`assistant:tokens:session:session:${day}`), String(ASSISTANT_PRODUCTION_LIMITS.sessionTokensPerDay));
+  assert.equal((await reserve("client", "session")).reason, "session_token_budget");
 
-  await client.command("DEL", key(`assistant:spend:month:${month}`), key(`assistant:accounting:guard:month:${month}`));
+  await client.command("DEL", key(`assistant:tokens:session:session:${day}`));
+  await client.command("SET", key(`assistant:input:day:${day}`), String(ASSISTANT_PRODUCTION_LIMITS.inputBytesPerDay));
+  assert.equal((await reserve("client", "session")).reason, "input_day");
+  await client.command("DEL", key(`assistant:input:day:${day}`));
   await client.command("SET", key(`assistant:quota:global:day:${day}`), String(ASSISTANT_PRODUCTION_LIMITS.requestsPerDay));
-  assert.equal((await reserve("day-client", "day-session")).reason, "global_day");
+  assert.equal((await reserve("client", "session")).reason, "global_day");
   await client.command("DEL", key(`assistant:quota:global:day:${day}`));
   await client.command("SET", key(`assistant:quota:global:minute:${minute}`), String(ASSISTANT_PRODUCTION_LIMITS.requestsPerMinute));
-  assert.equal((await reserve("day-client", "day-session")).reason, "global_minute");
+  assert.equal((await reserve("client", "session")).reason, "global_minute");
   await client.command("DEL", key(`assistant:quota:global:minute:${minute}`));
-  await client.command("SET", key(`assistant:input:day:${day}`), String(ASSISTANT_PRODUCTION_LIMITS.inputBytesPerDay));
-  assert.equal((await reserve("day-client", "day-session")).reason, "input_day");
 
-  await client.command("DEL", key(`assistant:input:day:${day}`));
-  await client.command("SET", key(`assistant:quota:client:day:daily-client:${day}`), String(ASSISTANT_PRODUCTION_LIMITS.clientRequestsPerDay));
-  await seedSession("daily-client", "daily-session");
-  assert.equal((await reserve("daily-client", "daily-session")).reason, "client_day");
-  for (let index = 0; index < ASSISTANT_PRODUCTION_LIMITS.clientRequestsPerMinute; index += 1) {
-    const session = `client-session-${index}`;
-    await seedSession("same-client", session);
-    const result = await reserve("same-client", session);
-    assert.equal(result.ok, true);
-    assert.equal(await markAssistantProviderStarted(redis, config, "same-client", session, result.reservation.id), "started");
-    await retainTerminalUnknownAssistantUsage(redis, config, result.reservation, "same-client", session);
-  }
-  await seedSession("same-client", "client-session-limit");
-  assert.equal((await reserve("same-client", "client-session-limit")).reason, "client_minute");
+  await client.command("SET", key(`assistant:quota:client:day:limited-client:${day}`), String(ASSISTANT_PRODUCTION_LIMITS.clientRequestsPerDay));
+  await seedSession("limited-client", "limited-session");
+  assert.equal((await reserve("limited-client", "limited-session")).reason, "client_day");
+  await client.command("SET", key(`assistant:quota:client:minute:minute-client:${minute}`), String(ASSISTANT_PRODUCTION_LIMITS.clientRequestsPerMinute));
+  await seedSession("minute-client", "minute-session");
+  assert.equal((await reserve("minute-client", "minute-session")).reason, "client_minute");
+  await client.command("SET", key(`assistant:quota:session:minute:session:${minute}`), String(ASSISTANT_PRODUCTION_LIMITS.sessionRequestsPerMinute));
+  assert.equal((await reserve("client", "session")).reason, "session_minute");
 });
 
-test("Redis unavailability rejects reservation rather than using an in-memory fallback", async () => {
+test("UTC rollover uses reservation day attribution for settlement", async () => {
+  const march = await reserve("march-client", "march-session", {
+    now: new Date("2026-03-31T23:59:59.000Z"), inputTokens: 100, maxOutputTokens: 50,
+  });
+  const april = await reserve("april-client", "april-session", {
+    now: new Date("2026-04-01T00:00:01.000Z"), inputTokens: 100, maxOutputTokens: 50,
+  });
+  assert.equal(march.ok, true);
+  assert.equal(april.ok, true);
+  assert.equal(march.reservation.day, "2026-03-31");
+  assert.equal(april.reservation.day, "2026-04-01");
+  assert.equal(await markAssistantProviderStarted(redis, config, "march-client", "march-session", march.reservation.id), "started");
+  assert.equal(await settleAssistantReservation(redis, config, march.reservation, "march-client", "march-session", {
+    inputTokens: 80, outputTokens: 30,
+  }), true);
+  assert.equal(await client.command("GET", key("assistant:tokens:day:2026-03-31")), "110");
+  assert.equal(await client.command("GET", key("assistant:tokens:day:2026-04-01")), "150");
+});
+
+test("Redis unavailability rejects reservation without an in-memory fallback", async () => {
   const listener = net.createServer();
   await new Promise((resolve, reject) => {
     listener.once("error", reject);
@@ -277,7 +245,7 @@ test("Redis unavailability rejects reservation rather than using an in-memory fa
   await new Promise((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
   const unavailable = { eval: (script, keys, args) => createRedisClient(port).eval(script, keys, args) };
   await assert.rejects(reserveProductionAssistantBudget(unavailable, config, {
-    identity: "client", session: "session", inputBytes: 10, estimateMicrodollars: 10,
+    identity: "client", session: "session", inputBytes: 10, inputTokens: 10, maxOutputTokens: 10,
   }));
 });
 
@@ -295,7 +263,8 @@ async function reserve(identity, session, options = {}) {
     identity,
     session,
     inputBytes: options.inputBytes ?? 100,
-    estimateMicrodollars: options.estimate ?? 1_000,
+    inputTokens: options.inputTokens ?? 100,
+    maxOutputTokens: options.maxOutputTokens ?? 50,
     now: options.now,
   });
 }

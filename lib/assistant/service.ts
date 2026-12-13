@@ -1,4 +1,9 @@
-import type { AssistantKnowledge, AssistantRequest, AssistantReply } from "@/types/assistant";
+import type {
+  AssistantAction,
+  AssistantKnowledge,
+  AssistantRequest,
+  AssistantReply,
+} from "@/types/assistant";
 import {
   buildAssistantProviderInput,
   createAssistantActions,
@@ -8,14 +13,23 @@ import {
   ASSISTANT_OUTPUT_TOKENS,
   getAssistantOutputSchema,
   resolveAssistantRoles,
+  type RetrievedAssistantContext,
 } from "./core.ts";
 import type { AssistantProvider } from "./provider.ts";
+
+export interface PreparedAssistantRequest {
+  request: AssistantRequest;
+  context: RetrievedAssistantContext;
+  actions: AssistantAction[];
+  input: string;
+  instructions: string;
+}
 
 export function prepareAssistantRequest(
   request: AssistantRequest,
   knowledge: AssistantKnowledge,
   staticResumes: (roleId: string) => readonly { id: string; title: string; filePath: string }[] = () => [],
-) {
+): PreparedAssistantRequest {
   const context = retrieveAssistantContext(knowledge, request);
   const actions = createAssistantActions(context.role);
   for (const role of resolveAssistantRoles(knowledge, request)) {
@@ -53,6 +67,29 @@ export function prepareAssistantRequest(
   );
   const instructions = getAssistantInstructions(request.mode, context.role);
   return { request, context, actions, input, instructions };
+}
+
+export function prepareBoundedPublicProviderRequest(
+  prepared: PreparedAssistantRequest,
+): PreparedAssistantRequest {
+  const facts = prepared.context.evidence.slice(0, 4).map((item) => ({
+    id: item.key,
+    type: item.reference.type,
+    title: item.title.slice(0, 120),
+    summary: item.summary.slice(0, 280),
+    details: item.details.slice(0, 3).map((detail) => detail.slice(0, 160)),
+  }));
+  const input = JSON.stringify({
+    canonicalQuestion: prepared.request.messages.at(-1)?.content ?? "",
+    responseLanguage: prepared.request.responseLanguage ?? "auto",
+    approvedPublicEvidence: facts,
+    availableActionIds: prepared.actions.map((action) => action.id).slice(0, 12),
+  });
+  return {
+    ...prepared,
+    input,
+    instructions: prepared.instructions.slice(0, 3_000),
+  };
 }
 
 export async function executeAssistantRequest(

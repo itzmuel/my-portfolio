@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test lib/*.test.mjs",
+    "test": "npm run test:unit && npm run test:assistant:react",
+    "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test lib/*.test.mjs",
+    "test:assistant:react": "vitest run",
     "test:assistant:redis": "node scripts/run-assistant-redis-tests.mjs",
     "evaluate:assistant": "node --env-file-if-exists=.env.local scripts/evaluate-assistant.mjs"
   },
@@ -17,7 +19,6 @@
     "@vercel/functions": "^4.0.0",
     "framer-motion": "^12.40.0",
     "next": "16.2.6",
-    "openai": "^7.74.0",
     "pdf-lib": "^1.17.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -25,12 +26,15 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.6",
+    "jsdom": "^26.1.0",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }

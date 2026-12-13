@@ -24,10 +24,10 @@ export const ASSISTANT_LIMITS = {
 } as const;
 
 export const ASSISTANT_OUTPUT_TOKENS: Readonly<Record<AssistantMode, number>> = {
-  conversation: 600,
-  "role-exploration": 800,
-  "resume-recommendation": 600,
-  "job-description": 1_500,
+  conversation: 300,
+  "role-exploration": 400,
+  "resume-recommendation": 300,
+  "job-description": 500,
 };
 const modes = new Set<string>([
   "conversation",
@@ -326,7 +326,7 @@ export function getAssistantOutputSchema(mode: AssistantMode = "conversation") {
     properties: {
       text: { type: "string" },
       category: { type: "string" },
-      status: { type: "string", enum: ["documented", "related", "not-established"] },
+      status: { type: "string", enum: ["documented", "related", "not-established", "insufficient-information"] },
       explanation: { type: "string" },
       evidenceIds: { type: "array", items: { type: "string" } },
     },
@@ -513,7 +513,7 @@ export function parseAssistantProviderOutput(
       const status = requirement.status;
       if (!text || !description.includes(normalize(text)) || !category || !explanation ||
           /\b(age|race|ethnicity|religion|disability|sexual orientation|pregnan(?:t|cy)|nationality|citizenship|immigration)\b/i.test(`${text} ${category}`) ||
-          (status !== "documented" && status !== "related" && status !== "not-established") ||
+          (status !== "documented" && status !== "related" && status !== "not-established" && status !== "insufficient-information") ||
           !Array.isArray(requirement.evidenceIds) || requirement.evidenceIds.length > 5) throw new Error("Invalid or ungrounded job requirement.");
       const evidence = requirement.evidenceIds.map((id: unknown) => {
         if (typeof id !== "string" || !knownEvidence.has(id)) throw new Error("Invalid requirement evidence.");

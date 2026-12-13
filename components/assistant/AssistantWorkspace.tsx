@@ -35,9 +35,12 @@ export function AssistantWorkspace({
           </p>
           {!enabled ? (
             <p className="mt-5 rounded-xl border border-amber-300/25 bg-amber-200/5 p-4 text-sm leading-6 text-amber-100">
-              The assistant is currently unavailable. It is disabled by default and needs an owner-configured OpenAI API key for local testing. Production requests remain blocked until shared rate-limit and spending controls are configured.
+              Local portfolio answers are disabled in this environment. No external inference has been enabled.
             </p>
           ) : null}
+          <p className="mt-4 rounded-xl border border-developer-light/20 bg-developer-light/5 p-4 text-sm leading-6 text-slate-200" role="status">
+            Portfolio questions and job comparisons use deterministic local retrieval and matching by default. This is not equivalent to generative AI reasoning; source wording may remain in English. External inference is currently unverified and disabled.
+          </p>
         </header>
 
         <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" aria-label="Assistant workspace">
@@ -91,8 +94,8 @@ export function AssistantWorkspace({
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-300">
               <li>Sources are limited to published projects, campaigns, verified employment, education and other explicitly public portfolio records.</li>
               <li>Unpublished records, internal verification notes and credentials are excluded.</li>
-              <li>Job descriptions are sent to OpenAI only for the current comparison and are not saved by this site.</li>
-              <li>Do not enter confidential, sensitive, or personal information. Review OpenAI&apos;s privacy terms before sending content.</li>
+              <li>Job descriptions are processed by this application for the current local comparison; they are not sent to generative providers or stored in Redis.</li>
+              <li>Do not enter confidential, sensitive, or personal information. See the privacy page for processing details.</li>
               <li>Answers may be imperfect; use the linked source records for verification.</li>
             </ul>
           </aside>

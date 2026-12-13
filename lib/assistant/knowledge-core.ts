@@ -20,7 +20,7 @@ import type { PublicCaseStudyRecord, CaseStudySection } from "@/types/case-study
 import type { RecruiterProfileData } from "@/lib/recruiter-profile-core";
 import { resolveRecruiterProfileCore } from "../recruiter-profile-core.ts";
 import { resolveTypedEvidenceMany } from "../public-evidence-core.ts";
-import { formatCampaignMetric } from "../campaign-metrics.ts";
+import { formatCampaignMetric, formatCampaignMetricWithLabel } from "../campaign-metrics.ts";
 import { dualEdgePhilosophy } from "../../data/about.ts";
 
 export interface AssistantKnowledgeInput {
@@ -31,6 +31,33 @@ export interface AssistantKnowledgeInput {
   careerInterestCategories: readonly CareerInterestCategory[];
   about: Pick<AboutProfileContent, "story" | "philosophyHeading" | "philosophy">;
   publicCaseStudies: readonly PublicCaseStudyRecord[];
+}
+
+export function validateAssistantKnowledge(knowledge: AssistantKnowledge): void {
+  if (knowledge.schemaVersion !== 1 || !knowledge.contentVersion ||
+      !knowledge.name.trim() || !knowledge.evidence.length) {
+    throw new Error("The public assistant knowledge schema is invalid.");
+  }
+  const keys = new Set<string>();
+  for (const item of knowledge.evidence) {
+    const internalDestination = item.destination.startsWith("/") && !item.destination.startsWith("//");
+    const externalDestination = /^https:\/\/[^\s]+$/i.test(item.destination);
+    if (!item.key.trim() || keys.has(item.key) || !item.title.trim() ||
+        !item.summary.trim() || (!internalDestination && !externalDestination)) {
+      throw new Error("A public assistant evidence record is invalid.");
+    }
+    keys.add(item.key);
+  }
+}
+
+function knowledgeVersion(knowledge: Omit<AssistantKnowledge, "schemaVersion" | "contentVersion">): string {
+  const text = JSON.stringify(knowledge);
+  let hash = 2_166_136_261;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16_777_619);
+  }
+  return (hash >>> 0).toString(36);
 }
 
 function caseStudySectionDetails(section: CaseStudySection): string[] {
@@ -117,6 +144,11 @@ function evidenceDetails(
       details.push(
         `Campaign-level outcome reported by the portfolio owner; not attributed solely to Samuel: ${formattedMetric}`,
       );
+      const metricLabel = formatCampaignMetricWithLabel(record.campaignOutcome);
+      if (metricLabel) details.push(`Campaign metric: ${metricLabel}`);
+      if (record.campaignOutcome.metricDefinition) {
+        details.push(`Campaign metric definition: ${record.campaignOutcome.metricDefinition}`);
+      }
     }
   }
   return [...new Set(details)];
@@ -366,7 +398,8 @@ export function buildAssistantKnowledge(input: AssistantKnowledgeInput): Assista
     })),
   ];
 
-  return {
+  const knowledge = {
+    schemaVersion: 1 as const,
     name: input.identity.name,
     identity: input.identity.professionalTitle,
     summary: input.identity.summary,
@@ -379,4 +412,8 @@ export function buildAssistantKnowledge(input: AssistantKnowledgeInput): Assista
     caseStudies,
     philosophy,
   };
+  const version = knowledgeVersion(knowledge);
+  const result: AssistantKnowledge = { ...knowledge, contentVersion: version };
+  validateAssistantKnowledge(result);
+  return result;
 }

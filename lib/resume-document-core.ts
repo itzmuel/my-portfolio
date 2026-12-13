@@ -1,6 +1,6 @@
 import type { RecruiterProfileDTO } from "@/types/recruiter";
 import { formatEmploymentPeriod } from "./employment-dates-core.ts";
-import { formatCampaignMetric } from "./campaign-metrics.ts";
+import { formatCampaignMetricWithLabel } from "./campaign-metrics.ts";
 
 function isRepeatedResponsibility(summary: string | undefined, responsibility: string): boolean {
   return Boolean(summary?.toLocaleLowerCase().includes(responsibility.trim().toLocaleLowerCase()));
@@ -66,15 +66,20 @@ export function buildResumeDocument(profile: RecruiterProfileDTO): ResumeDocumen
     }));
   const campaignSections = profile.resumeEvidence
     .filter((item) => item.type === "campaign")
-    .map((item) => ({
-      title: item.title,
-      category: item.category ?? "Marketing campaign",
-      summary: item.summary,
-      contributions: item.contributions ?? [],
-      campaignOutcome: item.campaignOutcome && formatCampaignMetric(item.campaignOutcome)
-        ? `${formatCampaignMetric(item.campaignOutcome)} — campaign-level outcome reported by the portfolio owner; not attributed solely to Samuel.`
-        : undefined,
-    }));
+    .map((item) => {
+      const metric = item.campaignOutcome
+        ? formatCampaignMetricWithLabel(item.campaignOutcome)
+        : undefined;
+      return {
+        title: item.title,
+        category: item.category ?? "Marketing campaign",
+        summary: item.summary,
+        contributions: item.contributions ?? [],
+        campaignOutcome: metric
+          ? `${metric} — campaign-level outcome reported by the portfolio owner; not attributed solely to Samuel.`
+          : undefined,
+      };
+    });
 
   return {
     identity: profile.name,

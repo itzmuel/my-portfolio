@@ -1,104 +1,116 @@
 # Samuel Onyenwe Portfolio
 
-A portfolio site presenting software development projects and marketing work. It uses Next.js App Router, React, TypeScript, Tailwind CSS, and Framer Motion.
+A portfolio site presenting software development projects, recruiter resources and marketing work. It uses Next.js App Router, React, TypeScript, Tailwind CSS and Framer Motion.
 
 ## Architecture
 
-- `app/` contains the route pages and root layout. Existing public URLs remain unchanged.
-- `components/` contains reusable navigation, footer, project card, section heading, and action link components.
-- `components/home/` contains homepage-specific navigation, pathway, hero, and content sections.
-- `components/recruiter/` contains role selection, evidence-backed profile sections, guided discovery, and the HTML résumé preview.
-- `components/assistant/` contains the shared Dual Edge AI conversation state, floating panel and dedicated workspace.
-- `data/` contains typed portfolio profile, project, experience, skills, marketing, and homepage content.
-- `data/recruiter.ts` defines the public role profiles, capabilities, and guided-discovery requirements; `data/resumes.ts` lists only authorized owner-supplied résumé files.
-- `lib/recruiter-profile.ts` resolves profiles from sanitized public evidence. `/api/resume/[role]` generates a selectable-text PDF from the same public profile data.
-- `lib/assistant/knowledge.ts` builds the assistant's server-only projection from the existing public evidence selectors. `lib/assistant/core.ts` performs deterministic retrieval and validates citations/actions before returning them.
-- `app/api/assistant/chat/route.ts` is the server-only OpenAI Responses API endpoint. The browser cannot supply a model, prompt, evidence record, tool configuration or destination.
-- `types/` defines the shared TypeScript interfaces for portfolio content.
-- `public/` contains local portfolio images and other static assets.
+- `app/` contains public routes and API handlers; existing portfolio URLs are preserved.
+- `components/` contains shared site, recruiter, assistant and security UI.
+- `data/` contains typed public portfolio, project, experience, skills, marketing and recruiter content.
+- `lib/recruiter-profile.ts` resolves profiles from sanitized public evidence. `/api/resume/[role]` generates selectable-text PDFs from that content.
+- `lib/assistant/core.ts` validates bounded requests and public evidence. `lib/assistant/local-answer.ts` provides deterministic portfolio retrieval and recruiter analysis.
+- `lib/assistant/knowledge.ts` creates a server-only projection from approved public sources. `lib/assistant/privacy.ts` reconstructs the only request shape permitted for external inference.
+- `app/api/assistant/chat/route.ts` runs local responses first, keeps job-description analysis local, and only considers Groq after all explicit production gates pass.
+- `lib/assistant/production-budget.ts` holds the atomic Redis Lua request, byte, token and concurrency reservations. `app/api/assistant/session/route.ts` creates the Turnstile-verified 30-minute session.
+- Contact delivery uses its own Redis controls and Resend integration; it is independent of assistant inference.
 
-## Requirements
+## Requirements and commands
 
-- Node.js compatible with the installed Next.js version
+- Node.js supported by the installed Next.js version
 - npm
 
-## Installation
-
 ```bash
-npm install
-```
-
-## Development
-
-Start the local development server:
-
-```bash
+npm ci
 npm run dev
+npm run lint
+npm run typecheck
+npm test
+npm run test:assistant:redis
+npm run build
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). Recruiter resources are at `/recruiter` and `/recruiter/resumes`; the assistant workspace is at `/assistant`.
 
-Recruiter pages are available at `/recruiter` and `/recruiter/resumes`. Role profiles are shareable using the `?role=<role-id>` query parameter. No static résumé PDF is offered unless an owner-approved file is added to the résumé manifest.
+## Dual Edge assistant
 
-The assistant workspace is available at `/assistant`; role and résumé pages also include context-aware links. Its conversation is held in browser memory and is cleared on refresh. Job-description text is sent only with the current request and is not stored by this site.
+### Local-first behavior
 
-## Optional Dual Edge AI setup
+The deterministic local assistant is enabled by default and requires no provider key, Redis or Turnstile. It answers from published portfolio evidence, supports role and project navigation, and compares job descriptions against the published evidence. A job description is sent to this site's same-origin route for processing, held only for the current browser session/request, not written to Redis, and never forwarded to an external inference provider. Rule-based matching is not equivalent to generative AI reasoning and does not assess hiring suitability.
 
-The assistant is disabled unless explicitly enabled. To test it locally:
+Conversation content is not persisted by this application. No analytics or error-monitoring SDK is configured to collect assistant prompts. Error logging records only error categories/names, not messages, job descriptions or model responses.
 
-1. Copy `.env.example` to `.env.local`.
-2. Set `ASSISTANT_ENABLED=true` and add your own `OPENAI_API_KEY`.
-3. Keep `OPENAI_MODEL=gpt-6.1-terra`, or explicitly select the server-allowlisted `gpt-6.1-sol`. Both support the Responses API and structured outputs. According to the [Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) and [Sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol) model documentation, standard text input/output prices per million tokens are respectively $1/$5 and $2/$10; Sol therefore has twice the assumed token cost. Model availability and pricing can change.
-4. Restart `npm run dev` and open `/assistant`.
+Responses are not cached. Local retrieval does not need a cache, and avoiding one prevents retention of recruiter-provided content. Local language detection can select a canonical provider response language, while deterministic source excerpts may remain in their published English wording.
 
-The OpenAI SDK runs only on the server. Requests use the Responses API with strict structured output, `store: false`, a 20-second timeout, no automatic retries or tools, at most eight short messages, a 10,000-character job description and mode-specific output ceilings of 600–1,500 tokens. The job description is sent only in job-description mode. Bounded prior job-analysis turns are used only within the same local description session; changing or clearing the description, switching modes, or resetting excludes them from future requests. The development budget reserves conservatively using UTF-8 bytes as an upper-bound token estimate and the selected model's assumed prices, and records provider token totals in process memory without prompts. Per-process request, concurrency, daily input and estimated-spend limits default to USD $0.40/day. This estimate is **not a hard spending cap**; provider billing and usage may differ. No user messages or model responses are logged or persisted by this application. OpenAI API data handling is subject to OpenAI's current API policies; `store: false` disables response storage but is not a promise of zero provider-side retention.
+### Optional local Ollama development
 
-Failed job-analysis retry snapshots are discarded when the description is changed or cleared, the role title changes, or the visitor leaves job-analysis mode. An affected in-flight request is cancelled and its late response is ignored. Resetting the conversation also clears retry state. Cancellation cannot guarantee that an already-invoked provider has not processed or billed a request.
+Ollama is optional and is never needed by production. Install and run Ollama locally, then set `OLLAMA_ENABLED=true`, `OLLAMA_MODEL` to a model already installed locally, and (if needed) `OLLAMA_BASE_URL=http://127.0.0.1:11434` in `.env.local`. The application accepts only loopback HTTP endpoints, applies a local in-memory token/request budget, and rejects Ollama in production. Local model output may be inaccurate; verify factual claims against citations.
 
-Development limits can be adjusted with `ASSISTANT_REQUESTS_PER_MINUTE`, `ASSISTANT_REQUESTS_PER_DAY`, `ASSISTANT_INPUT_BYTES_PER_DAY`, `ASSISTANT_CONCURRENT_REQUESTS`, and `ASSISTANT_ESTIMATED_USD_PER_DAY`. Optional `ASSISTANT_INPUT_USD_PER_MILLION` and `ASSISTANT_OUTPUT_USD_PER_MILLION` raise the pricing assumptions; estimates never use less than the configured model's documented baseline. Values must be positive, with whole numbers for request, byte and concurrency limits.
+### Groq production inference: unverified and disabled
 
-Production assistant requests remain disabled by default and fail closed unless shared sessions, Turnstile, Redis controls, OpenAI configuration, both enablement flags and the owner-controlled emergency switch are all operational. Local development retains process-local budgets. No API key or private project data belongs in client code. `server-only` prevents runtime imports into client bundles; it does not make repository source private, so all source data must remain safe for a public GitHub repository.
+No Groq account, free-plan terms, retention/privacy settings or model has been verified for this deployment. `AI_EXTERNAL_ENABLED=false`, the approval flags are false, provider credentials/model are blank, and production inference must stay off. Do not treat "free tier" as verified zero-cost service.
 
-Job analysis describes whether information is documented in the portfolio, not candidate competence or hiring suitability. Requirement quotations and evidence identifiers are validated; lexical checks are not a guarantee of factual correctness. Visitors should review cited sources. Cancelling an in-flight request prevents the site from displaying a late response but does not guarantee that the provider incurred no charges.
+Before any activation, the owner must:
 
-### Phase 9.2 integration status
+1. Confirm account eligibility and that the selected plan has no paid fallback or billable overage; verify quotas directly in the account.
+2. Review current provider privacy, training, retention, deletion, regional processing and incident terms. Record the review outside this public repository.
+3. Choose and test an approved Groq model and confirm current API compatibility, context/output limits and free-plan availability.
+4. Configure separate production Upstash/Turnstile credentials, namespace, origin/hostname allowlists, and 32-character-or-longer identity/session secrets.
+5. Set `GROQ_MODEL` and `AI_ALLOWED_MODELS` to the exact same approved model, then set `GROQ_API_KEY`, `AI_FREE_PLAN_VERIFIED=true`, `AI_PROVIDER_PRIVACY_VERIFIED=true`, `AI_MODEL_APPROVED=true`, `AI_EXTERNAL_ENABLED=true`, `AI_PRIMARY_PROVIDER=groq`, `AI_FALLBACK_PROVIDER=local`, `AI_MAX_PROVIDER_ATTEMPTS=1`, `ASSISTANT_ENABLED=true` and `ASSISTANT_PRODUCTION_ENABLED=true`.
+6. Only after every Phase 7 correction, Phase 8 factual-grounding evaluation, production security review and isolated Redis test is accepted, enable the Redis emergency switch described below.
 
-The contact route uses Upstash Redis for preliminary limits, Turnstile replay claims, delivery quota and submission idempotency; Cloudflare verifies tokens and Resend accepts delivery requests. These integrations are disabled unless all contact configuration is present and `CONTACT_ENABLED=true`. No live provider integration has been verified in this environment. The assistant session route is connected to chat and its distributed reservation scripts; automated mocked-Redis tests do not demonstrate distributed Redis atomicity. Production assistant access remains disabled by default.
+External requests are restricted to a fixed canonical public-portfolio synthesis question and approved public facts. Raw visitor questions, prior conversation history, job descriptions, recruiter content and uploaded résumés are not sent. Job-description matching stays in the deterministic local path. Provider usage is reserved before invocation; unknown usage retains the maximum token reservation. No provider requests are needed for repository tests.
 
-When explicitly configured in production, the assistant session endpoint issues a host-only, HttpOnly, Secure, SameSite=Lax cookie for 30 minutes after server-side Turnstile verification; Redis receives only an HMAC digest of the random credential and the pseudonymous client identity. `ASSISTANT_SESSION_SECRET` and `REQUEST_IDENTITY_SECRET` must each be random secrets of at least 32 characters.
+### Distributed production ceilings
 
-Production assistant requests additionally require `ASSISTANT_PRODUCTION_ENABLED=true`, the approved OpenAI model/key, Redis, Turnstile and identity/session secrets. The owner-controlled Redis switch must explicitly permit requests: set `dual-edge:production:<INTEGRATIONS_NAMESPACE>:v1:assistant:emergency` to `enabled` using trusted Upstash administration tools. A missing key disables AI. Remove the key immediately to shut down new requests; requests already marked started may still complete. Never place Redis credentials in a browser or expose an administrative route.
+The limits are upper bounds; environment values may only lower them.
 
-The production budget reservation is intended to enforce global 6/minute and 25/day requests, 2 global concurrent requests, 300,000 prepared input bytes/day, per-client 3/minute and 8/day requests, one active request per session, $0.40/day and $12/month estimated spend. Spending counters use integer microdollars and UTC day/month keys. Reservations remain charged when usage is uncertain; only a confirmed pre-provider cancellation refunds spending. These estimates are not a guarantee of provider billing limits. Leases expire after 60 seconds; reservation and accounting records have finite expiry. See `docs/ai-budget-controls.md` for the operational sequence and outstanding activation gates.
+| Scope | Production ceiling |
+| --- | ---: |
+| Global requests | 6/minute; 25/UTC day |
+| Pseudonymous client requests | 3/minute; 8/UTC day |
+| Per-session requests | 3/minute; 10/UTC day |
+| Global concurrency | 2 provider requests |
+| Per-session concurrency | 1 provider request |
+| Prepared input | 300,000 bytes/UTC day; 4,000 estimated tokens/request |
+| Output | 500 tokens/request |
+| Global token allowance | 50,000 estimated/reserved tokens/UTC day |
+| Session token allowance | 5,000 estimated/reserved tokens/UTC day |
+| Provider | 8-second timeout; one attempt; no automatic retry |
 
-To configure contact, use separate Upstash databases or stable distinct `INTEGRATIONS_NAMESPACE` values for development, preview and production. Configure the Redis REST URL and token, two independent random secrets of at least 32 characters (`REQUEST_IDENTITY_SECRET` and `SUBMISSION_DIGEST_SECRET`), Turnstile site and secret keys, comma-separated expected hostnames and exact allowed origins, and a Resend API key plus a verified sender and fixed recipient. Add `CONTACT_ENABLED=true` only after verifying these controls and obtaining owner approval. Do not expose the secrets. Vercel-provided client addresses are used only to derive a keyed pseudonymous identifier; outside Vercel all unidentified visitors share restrictive limits. Review hosting eligibility, provider quotas and charges before activation. A provider acceptance is not proof of inbox delivery; uncertain submissions are not automatically resent.
+Token reservations are conservative estimates; input token estimates use prepared UTF-8 bytes plus a fixed margin. Quotas are not claims about provider billing. Redis Lua scripts reserve and settle token and input-byte counters atomically, bind reservations to the session/client, preserve original UTC-day attribution, and fail closed on missing accounting data. A confirmed terminal provider response without usage retains the reservation but releases concurrency; uncertain timeouts/cancellations retain the reservation and the bounded concurrency lease. Records and leases expire; no raw prompt or job-description record is stored in Redis. See [docs/ai-budget-controls.md](./docs/ai-budget-controls.md).
 
-Redis stores token digests for 10 minutes, idempotency records for 48 hours, client-scoped keyed content digests for 15 minutes, hourly counters for two hours and daily counters for 48 hours; it does not store raw addresses or contact messages. Identical contact content from the same pseudonymous client is suppressed for 15 minutes, even with a different submission identifier. Resend keeps idempotency keys for 24 hours and applies its own retention policies. Disable contact promptly by setting `CONTACT_ENABLED=false` and redeploying. Production AI stays disabled independently of this setting.
+Production sessions use an `assistant_session` Turnstile action and the existing host-only, HttpOnly, Secure, SameSite=Lax `__Host-dual-edge-session` cookie. Redis holds only an HMAC digest bound to a pseudonymous client identity; session records expire after 30 minutes. Floating and dedicated assistant surfaces share the same cookie/session.
 
-Before public AI activation, Phase 10 must address unsupported municipal-deployment claims, campaign attribution, cumulative footfall versus unique visitors, certification negation, contradictory job-analysis requirements, invalid evidence objects and automated React interaction coverage. Existing validation is not a guarantee that every natural-language claim is accurate.
+### Emergency switch
 
-Live provider checks are opt-in and incur API usage. Set `ASSISTANT_EVALUATION_ENABLED=true` and a random `ASSISTANT_EVALUATION_SECRET` of at least 32 characters in `.env.local`, then start the enabled development server bound only to loopback. Set `ASSISTANT_LIVE_EVALUATION=true` for the evaluation process, then run:
+There is no public administrative endpoint. In trusted Upstash administration, set this namespaced key to `enabled` to permit new production reservations:
 
-```bash
-npm run evaluate:assistant
+```text
+dual-edge:production:<INTEGRATIONS_NAMESPACE>:v1:assistant:emergency
 ```
 
-The evaluation runner requests a no-provider-call estimate using the actual prepared input and server-side pricing. The estimate endpoint requires development mode, explicit enablement and the secret, and has a separate process-local request limit and body limit. Do not expose the development server or share the evaluation secret. It accepts `ASSISTANT_EVALUATION_MAX_ESTIMATED_USD` (maximum $0.40), `--scenario=name`, `--group=knowledge|safety|roles|multilingual|conversation`, and `--checkpoint=path`. For example:
+A missing key disables external AI. Delete the key or change its value to disable new requests. The switch is checked during reservation and again immediately before provider invocation. In-flight provider calls may still finish.
 
-```bash
-npm run evaluate:assistant -- --group=multilingual --checkpoint=/safe/private/path/evaluation.json
-```
+## Contact configuration
 
-The optional checkpoint stores only scenario names, statuses, reserved cost and compatibility hashes for the model, server source, prompt, public knowledge, configuration and evaluation suite, never prompts or answers. Checkpoints from an earlier schema or different fingerprints are rejected; start a new evaluation rather than reusing them. Writes use a temporary file in the checkpoint directory followed by a rename. An interrupted in-flight scenario retains its reservation and is not automatically repeated because provider charges are unknown. Choose a safe private checkpoint path outside the repository. The runner stops on rate limiting and reports the server's `Retry-After`; resume later with the same checkpoint. It reports passed, failed, skipped and unexecuted counts, and a subset is not a complete evaluation. Estimates are not guaranteed billing limits. It targets only localhost. The test suite uses a mocked provider and never requires a key or sends live requests.
+Contact delivery is separately disabled unless `CONTACT_ENABLED=true` and all controls are configured. It requires its own owner-approved Upstash namespace, Turnstile keys/hostnames/origins, random identity and submission-digest secrets, and Resend API key, verified sender and fixed recipient. Keep credentials only in the hosting provider's secret manager; never put them in the browser or commit them. Configure distinct development, preview and production credentials/namespaces. Provider acceptance does not guarantee inbox delivery, and uncertain submissions are not automatically resent.
+
+Redis stores only contact token digests, idempotency records, client-scoped keyed content digests and bounded counters; it does not store raw addresses or contact messages. Review provider retention and operational requirements before activation.
+
+## Evaluation and regression tests
+
+`npm run evaluate:assistant` runs the deterministic local regression scenarios against a loopback development server. It sends `X-Assistant-Local-Only: true`, requires no provider key, evaluation secret, paid API request or checkpoint. Use `-- --scenario="job analysis"` to select one scenario. The automated test suite uses mocked providers; `npm run test:assistant:redis` starts a temporary isolated Redis with persistence disabled and executes the actual Lua scripts. It exits nonzero and states tests were not run if `redis-server` is unavailable.
+
+## Outstanding owner review and backlog
+
+- Phase 7 corrections and Phase 8 factual-grounding evaluations remain in the project backlog.
+- The code and regression tests now explicitly reject municipal deployment claims, retain campaign attribution, distinguish cumulative footfall from unique visitors, preserve certification negation, flag contradictory job requirements and validate evidence objects.
+- Complete owner review of every public evidence source and run the complete local evaluation suite before declaring factual grounding complete.
+- Automated React interaction coverage and all Phase 10 integration/production checks must pass before any provider activation.
+- A response cache and distributed provider circuit breaker have not been added; local fallback is immediate and one bounded provider attempt is allowed only after all gates pass.
+- The production dependency audit currently reports seven advisories, including two critical findings affecting the pinned Next.js dependency. Resolve these through a reviewed, supported Next.js upgrade before any provider activation; no forced upgrade was applied.
+- Groq account/free-plan/privacy/model verification is outstanding; production external inference remains disabled.
 
 ## Résumé rendering note
 
-Résumé PDFs use the built-in Helvetica fonts. Accented Latin text is normalized for those fonts; code points outside their supported encoding are rendered as explicit `[U+XXXX]` markers rather than silently discarded. Full Unicode font embedding is deferred to Phase 10. Dates use the explicit employment status in the public record; a missing end date is not treated as proof that a role is current.
-
-## Validation
-
-```bash
-npm run lint
-npm run typecheck
-npm run build
-```
+Résumé PDFs use built-in Helvetica fonts. Accented Latin text is normalized; unsupported Unicode code points are rendered as `[U+XXXX]` markers. Dates use explicit employment status; a missing end date is not treated as proof that a role is current.

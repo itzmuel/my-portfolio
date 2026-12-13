@@ -1,48 +1,42 @@
-const MAX_REQUESTS_PER_MINUTE = 6;
-const MAX_REQUESTS_PER_DAY = 25;
-const MAX_INPUT_CHARACTERS_PER_DAY = 300_000;
-const MAX_CONCURRENT_REQUESTS = 2;
-const MAX_ESTIMATED_COST_PER_DAY_USD = 0.40;
-
-export const ASSISTANT_DEVELOPMENT_BUDGET = {
-  requestsPerMinute: MAX_REQUESTS_PER_MINUTE,
-  requestsPerDay: MAX_REQUESTS_PER_DAY,
-  inputCharactersPerDay: MAX_INPUT_CHARACTERS_PER_DAY,
-  concurrentRequests: MAX_CONCURRENT_REQUESTS,
-  estimatedCostPerDayUsd: MAX_ESTIMATED_COST_PER_DAY_USD,
-  inputUsdPerMillion: 1,
-  outputUsdPerMillion: 5,
+const DEFAULTS = {
+  requestsPerMinute: 5,
+  requestsPerDay: 30,
+  inputTokensPerRequest: 4_000,
+  outputTokensPerRequest: 500,
+  tokensPerDay: 20_000,
+  concurrentRequests: 1,
 } as const;
 
 export interface AssistantDevelopmentBudget {
   requestsPerMinute: number;
   requestsPerDay: number;
-  inputCharactersPerDay: number;
+  inputTokensPerRequest: number;
+  outputTokensPerRequest: number;
+  tokensPerDay: number;
   concurrentRequests: number;
-  estimatedCostPerDayUsd: number;
-  inputUsdPerMillion: number;
-  outputUsdPerMillion: number;
 }
 
+export const ASSISTANT_DEVELOPMENT_BUDGET = DEFAULTS;
+
 export function getAssistantDevelopmentBudget(env: NodeJS.ProcessEnv = process.env): AssistantDevelopmentBudget {
-  function configured(name: string, fallback: number, integer = true): number {
-    const raw = env[name];
-    if (raw === undefined || raw === "") return fallback;
-    const value = Number(raw);
-    if (!Number.isFinite(value) || value <= 0 || (integer && !Number.isInteger(value))) {
-      throw new Error(`Invalid assistant budget configuration: ${name}.`);
-    }
-    return value;
-  }
-  return {
-    requestsPerMinute: configured("ASSISTANT_REQUESTS_PER_MINUTE", ASSISTANT_DEVELOPMENT_BUDGET.requestsPerMinute),
-    requestsPerDay: configured("ASSISTANT_REQUESTS_PER_DAY", ASSISTANT_DEVELOPMENT_BUDGET.requestsPerDay),
-    inputCharactersPerDay: configured("ASSISTANT_INPUT_BYTES_PER_DAY", ASSISTANT_DEVELOPMENT_BUDGET.inputCharactersPerDay),
-    concurrentRequests: configured("ASSISTANT_CONCURRENT_REQUESTS", ASSISTANT_DEVELOPMENT_BUDGET.concurrentRequests),
-    estimatedCostPerDayUsd: configured("ASSISTANT_ESTIMATED_USD_PER_DAY", ASSISTANT_DEVELOPMENT_BUDGET.estimatedCostPerDayUsd, false),
-    inputUsdPerMillion: configured("ASSISTANT_INPUT_USD_PER_MILLION", ASSISTANT_DEVELOPMENT_BUDGET.inputUsdPerMillion, false),
-    outputUsdPerMillion: configured("ASSISTANT_OUTPUT_USD_PER_MILLION", ASSISTANT_DEVELOPMENT_BUDGET.outputUsdPerMillion, false),
+  const names: Record<keyof AssistantDevelopmentBudget, string> = {
+    requestsPerMinute: "AI_DEV_REQUESTS_PER_MINUTE",
+    requestsPerDay: "AI_DEV_REQUESTS_PER_DAY",
+    inputTokensPerRequest: "AI_DEV_MAX_INPUT_TOKENS",
+    outputTokensPerRequest: "AI_DEV_MAX_OUTPUT_TOKENS",
+    tokensPerDay: "AI_DEV_DAILY_TOKEN_BUDGET",
+    concurrentRequests: "AI_DEV_CONCURRENT_REQUESTS",
   };
+  const result = {} as AssistantDevelopmentBudget;
+  for (const key of Object.keys(DEFAULTS) as (keyof AssistantDevelopmentBudget)[]) {
+    const raw = env[names[key]];
+    const value = raw === undefined || raw === "" ? DEFAULTS[key] : Number(raw);
+    if (!Number.isSafeInteger(value) || value <= 0 || value > DEFAULTS[key]) {
+      throw new Error(`Invalid or unsafe local AI limit: ${names[key]}.`);
+    }
+    result[key] = value;
+  }
+  return result;
 }
 
 interface BudgetState {
@@ -50,11 +44,8 @@ interface BudgetState {
   requestsThisMinute: number;
   day: string;
   requestsToday: number;
-  inputCharactersToday: number;
-  estimatedCostTodayUsd: number;
+  tokensToday: number;
   inFlight: number;
-  actualInputTokens: number;
-  actualOutputTokens: number;
 }
 
 let state: BudgetState = {
@@ -62,11 +53,8 @@ let state: BudgetState = {
   requestsThisMinute: 0,
   day: "",
   requestsToday: 0,
-  inputCharactersToday: 0,
-  estimatedCostTodayUsd: 0,
+  tokensToday: 0,
   inFlight: 0,
-  actualInputTokens: 0,
-  actualOutputTokens: 0,
 };
 
 function utcDay(now: number): string {
@@ -74,26 +62,24 @@ function utcDay(now: number): string {
 }
 
 export type BudgetResult =
-  | { allowed: true; release: () => void }
+  | {
+      allowed: true;
+      settle: (actualInputTokens: number, actualOutputTokens: number) => void;
+      retain: () => void;
+      release: () => void;
+    }
   | { allowed: false; retryAfterSeconds: number };
 
-export function estimateAssistantCost(
-  inputBytes: number,
-  outputTokens: number,
-  inputPrice: number,
-  outputPrice: number,
-  config: AssistantDevelopmentBudget = getAssistantDevelopmentBudget(),
-): number {
-  return (inputBytes * Math.max(inputPrice, config.inputUsdPerMillion) +
-    outputTokens * Math.max(outputPrice, config.outputUsdPerMillion)) / 1_000_000;
-}
-
 export function reserveAssistantBudget(
-  inputCharacters: number,
+  inputTokens: number,
+  outputTokens: number,
   now = Date.now(),
-  options: { outputTokens?: number; inputPrice?: number; outputPrice?: number; config?: AssistantDevelopmentBudget } = {},
+  config: AssistantDevelopmentBudget = getAssistantDevelopmentBudget(),
 ): BudgetResult {
-  const config = options.config ?? getAssistantDevelopmentBudget();
+  if (!Number.isSafeInteger(inputTokens) || inputTokens < 0 ||
+      !Number.isSafeInteger(outputTokens) || outputTokens < 0) {
+    throw new Error("Invalid local assistant token reservation.");
+  }
   const minute = Math.floor(now / 60_000);
   const day = utcDay(now);
   if (state.minute !== minute) {
@@ -103,21 +89,16 @@ export function reserveAssistantBudget(
   if (state.day !== day) {
     state.day = day;
     state.requestsToday = 0;
-    state.inputCharactersToday = 0;
-    state.estimatedCostTodayUsd = 0;
-    state.actualInputTokens = 0;
-    state.actualOutputTokens = 0;
+    state.tokensToday = 0;
   }
-
-  const estimatedCost = estimateAssistantCost(inputCharacters, options.outputTokens ?? 1_500, options.inputPrice ?? 0, options.outputPrice ?? 0, config);
+  const estimate = inputTokens + outputTokens;
   const dailyLimit = state.requestsToday >= config.requestsPerDay ||
-    state.inputCharactersToday + inputCharacters > config.inputCharactersPerDay ||
-    state.estimatedCostTodayUsd + estimatedCost > config.estimatedCostPerDayUsd;
-  if (
-    state.requestsThisMinute >= config.requestsPerMinute ||
-    dailyLimit ||
-    state.inFlight >= config.concurrentRequests
-  ) {
+    state.tokensToday + estimate > config.tokensPerDay;
+  if (inputTokens > config.inputTokensPerRequest ||
+      outputTokens > config.outputTokensPerRequest ||
+      state.requestsThisMinute >= config.requestsPerMinute ||
+      dailyLimit ||
+      state.inFlight >= config.concurrentRequests) {
     return {
       allowed: false,
       retryAfterSeconds: dailyLimit
@@ -128,36 +109,41 @@ export function reserveAssistantBudget(
 
   state.requestsThisMinute += 1;
   state.requestsToday += 1;
-  state.inputCharactersToday += inputCharacters;
-  state.estimatedCostTodayUsd += estimatedCost;
+  state.tokensToday += estimate;
   state.inFlight += 1;
+  let completed = false;
   let released = false;
+  const freeLease = () => {
+    if (!released) {
+      state.inFlight = Math.max(0, state.inFlight - 1);
+      released = true;
+    }
+  };
   return {
     allowed: true,
-    release: () => {
-      if (!released) {
-        state.inFlight = Math.max(0, state.inFlight - 1);
-        released = true;
-      }
+    settle(actualInputTokens, actualOutputTokens) {
+      if (completed) return;
+      if (![actualInputTokens, actualOutputTokens].every((value) =>
+        Number.isSafeInteger(value) && value >= 0,
+      )) throw new Error("Invalid local assistant usage.");
+      const actual = actualInputTokens + actualOutputTokens;
+      state.tokensToday = Math.max(0, state.tokensToday - estimate + actual);
+      completed = true;
+      freeLease();
+    },
+    retain() {
+      completed = true;
+      freeLease();
+    },
+    release() {
+      if (completed) return;
+      state.tokensToday = Math.max(0, state.tokensToday - estimate);
+      completed = true;
+      freeLease();
     },
   };
 }
 
-export function recordAssistantUsage(inputTokens: number, outputTokens: number) {
-  if (Number.isFinite(inputTokens) && inputTokens >= 0) state.actualInputTokens += inputTokens;
-  if (Number.isFinite(outputTokens) && outputTokens >= 0) state.actualOutputTokens += outputTokens;
-}
-
 export function resetAssistantBudgetForTests() {
-  state = {
-    minute: 0,
-    requestsThisMinute: 0,
-    day: "",
-    requestsToday: 0,
-    inputCharactersToday: 0,
-    estimatedCostTodayUsd: 0,
-    inFlight: 0,
-    actualInputTokens: 0,
-    actualOutputTokens: 0,
-  };
+  state = { minute: 0, requestsThisMinute: 0, day: "", requestsToday: 0, tokensToday: 0, inFlight: 0 };
 }

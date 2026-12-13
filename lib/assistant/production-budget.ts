@@ -7,15 +7,56 @@ export const ASSISTANT_PRODUCTION_LIMITS = {
   requestsPerDay: 25,
   concurrentRequests: 2,
   inputBytesPerDay: 300_000,
-  estimatedMicrodollarsPerDay: 400_000,
-  estimatedMicrodollarsPerMonth: 12_000_000,
+  inputTokensPerRequest: 4_000,
+  outputTokensPerRequest: 500,
+  tokensPerDay: 50_000,
   clientRequestsPerMinute: 3,
   clientRequestsPerDay: 8,
-  sessionConcurrentRequests: 1,
+  sessionRequestsPerMinute: 3,
+  sessionRequestsPerDay: 10,
+  sessionTokensPerDay: 5_000,
   reservationLeaseSeconds: 60,
   providerLeaseSeconds: 90,
   concurrencyKeyTtlSeconds: 180,
 } as const;
+
+export type AssistantProductionLimits = {
+  -readonly [Key in keyof typeof ASSISTANT_PRODUCTION_LIMITS]: number;
+};
+
+export function getAssistantProductionLimits(env: NodeJS.ProcessEnv = process.env): AssistantProductionLimits {
+  const names: Record<keyof AssistantProductionLimits, string> = {
+    requestsPerMinute: "AI_GLOBAL_REQUESTS_PER_MINUTE",
+    requestsPerDay: "AI_GLOBAL_REQUESTS_PER_DAY",
+    concurrentRequests: "AI_GLOBAL_CONCURRENT_REQUESTS",
+    inputBytesPerDay: "AI_GLOBAL_DAILY_INPUT_BYTES",
+    inputTokensPerRequest: "AI_MAX_INPUT_TOKENS",
+    outputTokensPerRequest: "AI_MAX_OUTPUT_TOKENS",
+    tokensPerDay: "AI_GLOBAL_DAILY_TOKEN_BUDGET",
+    clientRequestsPerMinute: "AI_CLIENT_REQUESTS_PER_MINUTE",
+    clientRequestsPerDay: "AI_CLIENT_REQUESTS_PER_DAY",
+    sessionRequestsPerMinute: "AI_SESSION_REQUESTS_PER_MINUTE",
+    sessionRequestsPerDay: "AI_SESSION_REQUESTS_PER_DAY",
+    sessionTokensPerDay: "AI_SESSION_DAILY_TOKEN_BUDGET",
+    reservationLeaseSeconds: "AI_RESERVATION_LEASE_SECONDS",
+    providerLeaseSeconds: "AI_PROVIDER_LEASE_SECONDS",
+    concurrencyKeyTtlSeconds: "AI_CONCURRENCY_KEY_TTL_SECONDS",
+  };
+  const limits = {} as AssistantProductionLimits;
+  for (const key of Object.keys(ASSISTANT_PRODUCTION_LIMITS) as (keyof AssistantProductionLimits)[]) {
+    const raw = env[names[key]];
+    const value = raw === undefined || raw === "" ? ASSISTANT_PRODUCTION_LIMITS[key] : Number(raw);
+    if (!Number.isSafeInteger(value) || value <= 0 || value > ASSISTANT_PRODUCTION_LIMITS[key]) {
+      throw new Error(`Invalid or unsafe assistant quota configuration: ${names[key]}.`);
+    }
+    limits[key] = value;
+  }
+  if (limits.providerLeaseSeconds <= limits.reservationLeaseSeconds ||
+      limits.concurrencyKeyTtlSeconds <= limits.providerLeaseSeconds) {
+    throw new Error("Assistant concurrency lease TTLs are inconsistent.");
+  }
+  return limits;
+}
 
 export interface RedisEval {
   eval(script: string, keys: string[], args: (string | number)[]): Promise<unknown>;
@@ -24,61 +65,76 @@ export interface RedisEval {
 export interface ProductionReservation {
   id: string;
   inputBytes: number;
-  estimateMicrodollars: number;
+  inputTokens: number;
+  maxOutputTokens: number;
+  reservedTokens: number;
   day: string;
-  month: string;
 }
 
 export const reserveScript = `
 if redis.call('GET', KEYS[2]) ~= ARGV[1] or redis.call('TTL', KEYS[2]) <= 0 then return {'invalid_session', 0} end
 if redis.call('GET', KEYS[1]) ~= 'enabled' then return {'disabled', 0} end
-if redis.call('EXISTS', KEYS[12]) == 1 then return {'accounting_blocked', 0} end
-if redis.call('EXISTS', KEYS[13]) == 1 and redis.call('EXISTS', KEYS[10]) == 0 then
-  redis.call('SET', KEYS[12], 'unexpected_missing_daily_counter')
+if redis.call('EXISTS', KEYS[13]) == 1 then return {'accounting_blocked', 0} end
+if redis.call('EXISTS', KEYS[14]) == 1 and redis.call('EXISTS', KEYS[5]) == 0 then
+  redis.call('SET', KEYS[13], 'unexpected_missing_global_token_counter')
   return {'accounting_blocked', 0}
 end
-if redis.call('EXISTS', KEYS[14]) == 1 and redis.call('EXISTS', KEYS[11]) == 0 then
-  redis.call('SET', KEYS[12], 'unexpected_missing_monthly_counter')
+if redis.call('EXISTS', KEYS[15]) == 1 and redis.call('EXISTS', KEYS[10]) == 0 then
+  redis.call('SET', KEYS[13], 'unexpected_missing_session_token_counter')
+  return {'accounting_blocked', 0}
+end
+if redis.call('EXISTS', KEYS[18]) == 1 and redis.call('EXISTS', KEYS[17]) == 0 then
+  redis.call('SET', KEYS[13], 'unexpected_missing_input_byte_counter')
   return {'accounting_blocked', 0}
 end
 local time = redis.call('TIME')
 local now = tonumber(time[1])
 redis.call('ZREMRANGEBYSCORE', KEYS[8], '-inf', now)
 redis.call('ZREMRANGEBYSCORE', KEYS[9], '-inf', now)
+local inputTokens = tonumber(ARGV[9])
+local outputTokens = tonumber(ARGV[10])
+local reserved = inputTokens + outputTokens
+if inputTokens > tonumber(ARGV[4]) or outputTokens > tonumber(ARGV[5]) then return {'token_limit', 60} end
 if tonumber(redis.call('GET', KEYS[3]) or '0') >= tonumber(ARGV[2]) then return {'global_minute', 60 - (now % 60)} end
 if tonumber(redis.call('GET', KEYS[4]) or '0') >= tonumber(ARGV[3]) then return {'global_day', 86400} end
-if tonumber(redis.call('GET', KEYS[5]) or '0') + tonumber(ARGV[8]) > tonumber(ARGV[4]) then return {'input_day', 86400} end
-if tonumber(redis.call('GET', KEYS[6]) or '0') >= tonumber(ARGV[5]) then return {'client_minute', 60 - (now % 60)} end
-if tonumber(redis.call('GET', KEYS[7]) or '0') >= tonumber(ARGV[6]) then return {'client_day', 86400} end
-if redis.call('ZCARD', KEYS[8]) >= tonumber(ARGV[7]) then return {'global_concurrency', 5} end
+if tonumber(redis.call('GET', KEYS[6]) or '0') >= tonumber(ARGV[6]) then return {'client_minute', 60 - (now % 60)} end
+if tonumber(redis.call('GET', KEYS[7]) or '0') >= tonumber(ARGV[7]) then return {'client_day', 86400} end
+if tonumber(redis.call('GET', KEYS[11]) or '0') >= tonumber(ARGV[15]) then return {'session_minute', 60 - (now % 60)} end
+if tonumber(redis.call('GET', KEYS[12]) or '0') >= tonumber(ARGV[16]) then return {'session_day', 86400} end
+if tonumber(redis.call('GET', KEYS[5]) or '0') + reserved > tonumber(ARGV[18]) then return {'token_budget', 86400} end
+if tonumber(redis.call('GET', KEYS[10]) or '0') + reserved > tonumber(ARGV[17]) then return {'session_token_budget', 86400} end
+if tonumber(redis.call('GET', KEYS[17]) or '0') + tonumber(ARGV[20]) > tonumber(ARGV[21]) then return {'input_day', 86400} end
+if redis.call('ZCARD', KEYS[8]) >= tonumber(ARGV[8]) then return {'global_concurrency', 5} end
 if redis.call('ZCARD', KEYS[9]) >= 1 then return {'session_concurrency', 5} end
-local estimate = tonumber(ARGV[9])
-if tonumber(redis.call('GET', KEYS[10]) or '0') + estimate > tonumber(ARGV[15]) then return {'daily_spend', 86400} end
-if tonumber(redis.call('GET', KEYS[11]) or '0') + estimate > tonumber(ARGV[16]) then return {'monthly_spend', 86400} end
 local function increment(key, ttl)
   local value = redis.call('INCRBY', key, 1)
   if value == 1 then redis.call('EXPIRE', key, ttl) end
 end
 increment(KEYS[3], 120)
 increment(KEYS[4], 172800)
-redis.call('INCRBY', KEYS[5], ARGV[8])
-if redis.call('TTL', KEYS[5]) < 0 then redis.call('EXPIRE', KEYS[5], 172800) end
 increment(KEYS[6], 120)
 increment(KEYS[7], 172800)
-redis.call('INCRBY', KEYS[10], estimate)
+increment(KEYS[11], 120)
+increment(KEYS[12], 172800)
+redis.call('INCRBY', KEYS[5], reserved)
+if redis.call('TTL', KEYS[5]) < 0 then redis.call('EXPIRE', KEYS[5], 172800) end
+redis.call('INCRBY', KEYS[10], reserved)
 if redis.call('TTL', KEYS[10]) < 0 then redis.call('EXPIRE', KEYS[10], 172800) end
-redis.call('INCRBY', KEYS[11], estimate)
-if redis.call('TTL', KEYS[11]) < 0 then redis.call('EXPIRE', KEYS[11], 3456000) end
-redis.call('SET', KEYS[13], '1', 'NX', 'EX', 3456000)
-redis.call('SET', KEYS[14], '1', 'NX', 'EX', 7000000)
-local expires = now + tonumber(ARGV[10])
-redis.call('ZADD', KEYS[8], expires, ARGV[11])
-redis.call('ZADD', KEYS[9], expires, ARGV[11])
-redis.call('EXPIRE', KEYS[8], tonumber(ARGV[12]))
-redis.call('EXPIRE', KEYS[9], tonumber(ARGV[12]))
-redis.call('HSET', KEYS[15], 'id', ARGV[11], 'state', 'reserved', 'reserved', estimate, 'input', ARGV[8], 'identity', ARGV[1], 'session', ARGV[17], 'day', ARGV[13], 'month', ARGV[14])
-redis.call('EXPIRE', KEYS[15], 3456000)
-return {'reserved', expires, ARGV[13], ARGV[14]}
+redis.call('INCRBY', KEYS[17], tonumber(ARGV[20]))
+if redis.call('TTL', KEYS[17]) < 0 then redis.call('EXPIRE', KEYS[17], 172800) end
+redis.call('SET', KEYS[14], '1', 'NX', 'EX', 3456000)
+redis.call('SET', KEYS[15], '1', 'NX', 'EX', 3456000)
+redis.call('SET', KEYS[18], '1', 'NX', 'EX', 3456000)
+local expires = now + tonumber(ARGV[11])
+redis.call('ZADD', KEYS[8], expires, ARGV[12])
+redis.call('ZADD', KEYS[9], expires, ARGV[12])
+redis.call('EXPIRE', KEYS[8], tonumber(ARGV[13]))
+redis.call('EXPIRE', KEYS[9], tonumber(ARGV[13]))
+redis.call('HSET', KEYS[16], 'id', ARGV[12], 'state', 'reserved', 'reservedTokens', reserved,
+  'inputTokens', inputTokens, 'maxOutputTokens', outputTokens, 'identity', ARGV[1],
+  'session', ARGV[19], 'day', ARGV[14], 'inputBytes', ARGV[20])
+redis.call('EXPIRE', KEYS[16], 3456000)
+return {'reserved', expires, ARGV[14]}
 `;
 
 export const startProviderScript = `
@@ -102,17 +158,21 @@ return {'started', expires}
 
 export const refundUnstartedScript = `
 if redis.call('HGET', KEYS[1], 'id') ~= ARGV[1] then return 0 end
-local state = redis.call('HGET', KEYS[1], 'state')
-if state ~= ARGV[2] then return 0 end
-local amount = tonumber(redis.call('HGET', KEYS[1], 'reserved') or '-1')
-if amount < 0 or redis.call('EXISTS', KEYS[2]) == 0 or redis.call('EXISTS', KEYS[3]) == 0 or
+if redis.call('HGET', KEYS[1], 'state') ~= ARGV[2] then return 0 end
+if redis.call('HGET', KEYS[1], 'identity') ~= ARGV[3] or redis.call('HGET', KEYS[1], 'session') ~= ARGV[4] then return 0 end
+local amount = tonumber(redis.call('HGET', KEYS[1], 'reservedTokens') or '-1')
+local inputBytes = tonumber(redis.call('HGET', KEYS[1], 'inputBytes') or '-1')
+if amount < 0 or inputBytes < 0 or redis.call('EXISTS', KEYS[2]) == 0 or redis.call('EXISTS', KEYS[3]) == 0 or
    redis.call('EXISTS', KEYS[4]) == 0 or redis.call('EXISTS', KEYS[5]) == 0 or
-   tonumber(redis.call('GET', KEYS[2]) or '-1') < amount or tonumber(redis.call('GET', KEYS[3]) or '-1') < amount then
-  redis.call('SET', KEYS[6], 'refund_accounting_missing')
+   redis.call('EXISTS', KEYS[9]) == 0 or redis.call('EXISTS', KEYS[10]) == 0 or
+   tonumber(redis.call('GET', KEYS[2]) or '-1') < amount or tonumber(redis.call('GET', KEYS[3]) or '-1') < amount or
+   tonumber(redis.call('GET', KEYS[9]) or '-1') < inputBytes then
+  redis.call('SET', KEYS[6], 'refund_token_accounting_missing')
   return -1
 end
 redis.call('DECRBY', KEYS[2], amount)
 redis.call('DECRBY', KEYS[3], amount)
+redis.call('DECRBY', KEYS[9], inputBytes)
 redis.call('HSET', KEYS[1], 'state', 'refunded')
 redis.call('ZREM', KEYS[7], ARGV[1])
 redis.call('ZREM', KEYS[8], ARGV[1])
@@ -121,16 +181,21 @@ return 1
 
 export const settleScript = `
 if redis.call('HGET', KEYS[1], 'id') ~= ARGV[1] or redis.call('HGET', KEYS[1], 'state') ~= 'started' then return 0 end
-local reserved = tonumber(redis.call('HGET', KEYS[1], 'reserved') or '-1')
-local actual = tonumber(ARGV[2])
-if reserved < 0 or actual < 0 or redis.call('EXISTS', KEYS[2]) == 0 or redis.call('EXISTS', KEYS[3]) == 0 or
-   redis.call('EXISTS', KEYS[4]) == 0 or redis.call('EXISTS', KEYS[5]) == 0 then
-  redis.call('SET', KEYS[6], 'settlement_accounting_missing')
+if redis.call('HGET', KEYS[1], 'identity') ~= ARGV[4] or redis.call('HGET', KEYS[1], 'session') ~= ARGV[5] then return 0 end
+local reserved = tonumber(redis.call('HGET', KEYS[1], 'reservedTokens') or '-1')
+local actualInput = tonumber(ARGV[2])
+local actualOutput = tonumber(ARGV[3])
+local actual = actualInput + actualOutput
+local inputBytes = tonumber(redis.call('HGET', KEYS[1], 'inputBytes') or '-1')
+if reserved < 0 or inputBytes < 0 or actualInput < 0 or actualOutput < 0 or redis.call('EXISTS', KEYS[2]) == 0 or
+   redis.call('EXISTS', KEYS[3]) == 0 or redis.call('EXISTS', KEYS[4]) == 0 or redis.call('EXISTS', KEYS[5]) == 0 or
+   redis.call('EXISTS', KEYS[9]) == 0 or redis.call('EXISTS', KEYS[10]) == 0 then
+  redis.call('SET', KEYS[6], 'settlement_token_accounting_missing')
   return -1
 end
-if tonumber(redis.call('GET', KEYS[2]) or '-1') < reserved or
-   tonumber(redis.call('GET', KEYS[3]) or '-1') < reserved then
-  redis.call('SET', KEYS[6], 'settlement_underflow')
+if tonumber(redis.call('GET', KEYS[2]) or '-1') < reserved or tonumber(redis.call('GET', KEYS[3]) or '-1') < reserved or
+   tonumber(redis.call('GET', KEYS[9]) or '-1') < inputBytes then
+  redis.call('SET', KEYS[6], 'settlement_token_underflow')
   return -1
 end
 if actual < reserved then
@@ -140,7 +205,8 @@ elseif actual > reserved then
   redis.call('INCRBY', KEYS[2], actual - reserved)
   redis.call('INCRBY', KEYS[3], actual - reserved)
 end
-redis.call('HSET', KEYS[1], 'state', 'settled', 'actual', actual, 'inputTokens', ARGV[3], 'outputTokens', ARGV[4])
+redis.call('HSET', KEYS[1], 'state', 'settled', 'actualTokens', actual,
+  'actualInputTokens', actualInput, 'actualOutputTokens', actualOutput)
 redis.call('ZREM', KEYS[7], ARGV[1])
 redis.call('ZREM', KEYS[8], ARGV[1])
 return 1
@@ -149,92 +215,127 @@ return 1
 export const uncertainScript = `
 if redis.call('HGET', KEYS[1], 'id') ~= ARGV[1] then return 0 end
 if redis.call('HGET', KEYS[1], 'state') ~= 'started' then return 0 end
+if redis.call('HGET', KEYS[1], 'identity') ~= ARGV[2] or redis.call('HGET', KEYS[1], 'session') ~= ARGV[3] then return 0 end
 redis.call('HSET', KEYS[1], 'state', 'uncertain')
 return 1
 `;
 
 export const terminalUnknownUsageScript = `
 if redis.call('HGET', KEYS[1], 'id') ~= ARGV[1] or redis.call('HGET', KEYS[1], 'state') ~= 'started' then return 0 end
+if redis.call('HGET', KEYS[1], 'identity') ~= ARGV[2] or redis.call('HGET', KEYS[1], 'session') ~= ARGV[3] then return 0 end
 redis.call('HSET', KEYS[1], 'state', 'terminal_unknown')
 redis.call('ZREM', KEYS[2], ARGV[1])
 redis.call('ZREM', KEYS[3], ARGV[1])
 return 1
 `;
 
-export function estimateMicrodollars(inputBytes: number, outputTokens: number, inputPrice: number, outputPrice: number): number {
-  if (![inputBytes, outputTokens, inputPrice, outputPrice].every(Number.isSafeInteger) ||
-      inputBytes < 0 || outputTokens < 0 || inputPrice < 0 || outputPrice < 0) throw new Error("Invalid assistant cost estimate.");
-  return Math.ceil(inputBytes * inputPrice + outputTokens * outputPrice);
-}
-
 function keys(config: AssistantProductionConfig, id: string, identity: string, session: string, now: Date) {
   const day = now.toISOString().slice(0, 10);
-  const month = now.toISOString().slice(0, 7);
   const minute = Math.floor(now.getTime() / 60_000);
   const prefix = (value: string) => redisKey(config, value);
   return {
-    day, month, minute,
+    day,
     reserve: [
       prefix("assistant:emergency"),
       prefix(`assistant:session:${session}`),
       prefix(`assistant:quota:global:minute:${minute}`),
       prefix(`assistant:quota:global:day:${day}`),
-      prefix(`assistant:input:day:${day}`),
+      prefix(`assistant:tokens:day:${day}`),
       prefix(`assistant:quota:client:minute:${identity}:${minute}`),
       prefix(`assistant:quota:client:day:${identity}:${day}`),
       prefix("assistant:leases:global"),
       prefix(`assistant:leases:session:${session}`),
-      prefix(`assistant:spend:day:${day}`),
-      prefix(`assistant:spend:month:${month}`),
+      prefix(`assistant:tokens:session:${session}:${day}`),
+      prefix(`assistant:quota:session:minute:${session}:${minute}`),
+      prefix(`assistant:quota:session:day:${session}:${day}`),
       prefix("assistant:accounting:blocked"),
-      prefix(`assistant:accounting:guard:day:${day}`),
-      prefix(`assistant:accounting:guard:month:${month}`),
+      prefix(`assistant:accounting:guard:tokens:day:${day}`),
+      prefix(`assistant:accounting:guard:tokens:session:${session}:${day}`),
       prefix(`assistant:reservation:${id}`),
+      prefix(`assistant:input:day:${day}`),
+      prefix(`assistant:accounting:guard:input:day:${day}`),
     ],
-    daySpend: prefix(`assistant:spend:day:${day}`),
-    monthSpend: prefix(`assistant:spend:month:${month}`),
     globalLeases: prefix("assistant:leases:global"),
     sessionLeases: prefix(`assistant:leases:session:${session}`),
     reservation: prefix(`assistant:reservation:${id}`),
   };
 }
 
-export async function reserveProductionAssistantBudget(redis: RedisEval, config: AssistantProductionConfig, input: {
-  identity: string; session: string; inputBytes: number; estimateMicrodollars: number; now?: Date;
-}): Promise<{ ok: true; reservation: ProductionReservation } | { ok: false; reason: string; retryAfter: number }> {
+function limitsFor(config: AssistantProductionConfig): AssistantProductionLimits {
+  return config.limits ?? ASSISTANT_PRODUCTION_LIMITS;
+}
+
+export async function reserveProductionAssistantBudget(
+  redis: RedisEval,
+  config: AssistantProductionConfig,
+  input: { identity: string; session: string; inputBytes: number; inputTokens: number; maxOutputTokens: number; now?: Date },
+): Promise<{ ok: true; reservation: ProductionReservation } | { ok: false; reason: string; retryAfter: number }> {
   if (!Number.isSafeInteger(input.inputBytes) || input.inputBytes < 0 ||
-      !Number.isSafeInteger(input.estimateMicrodollars) || input.estimateMicrodollars < 0) {
-    throw new Error("Invalid assistant reservation.");
+      !Number.isSafeInteger(input.inputTokens) || input.inputTokens < 0 ||
+      !Number.isSafeInteger(input.maxOutputTokens) || input.maxOutputTokens < 0) {
+    throw new Error("Invalid assistant token reservation.");
   }
+  const limits = limitsFor(config);
   const now = input.now ?? new Date();
   const id = randomUUID();
   const prepared = keys(config, id, input.identity, input.session, now);
   const reply = await redis.eval(reserveScript, prepared.reserve, [
-    input.identity, ASSISTANT_PRODUCTION_LIMITS.requestsPerMinute, ASSISTANT_PRODUCTION_LIMITS.requestsPerDay,
-    ASSISTANT_PRODUCTION_LIMITS.inputBytesPerDay, ASSISTANT_PRODUCTION_LIMITS.clientRequestsPerMinute,
-    ASSISTANT_PRODUCTION_LIMITS.clientRequestsPerDay, ASSISTANT_PRODUCTION_LIMITS.concurrentRequests,
-    input.inputBytes, input.estimateMicrodollars, ASSISTANT_PRODUCTION_LIMITS.reservationLeaseSeconds,
-    id, ASSISTANT_PRODUCTION_LIMITS.concurrencyKeyTtlSeconds, prepared.day, prepared.month,
-    ASSISTANT_PRODUCTION_LIMITS.estimatedMicrodollarsPerDay,
-    ASSISTANT_PRODUCTION_LIMITS.estimatedMicrodollarsPerMonth, input.session,
+    input.identity,
+    limits.requestsPerMinute,
+    limits.requestsPerDay,
+    limits.inputTokensPerRequest,
+    limits.outputTokensPerRequest,
+    limits.clientRequestsPerMinute,
+    limits.clientRequestsPerDay,
+    limits.concurrentRequests,
+    input.inputTokens,
+    input.maxOutputTokens,
+    limits.reservationLeaseSeconds,
+    id,
+    limits.concurrencyKeyTtlSeconds,
+    prepared.day,
+    limits.sessionRequestsPerMinute,
+    limits.sessionRequestsPerDay,
+    limits.sessionTokensPerDay,
+    limits.tokensPerDay,
+    input.session,
+    input.inputBytes,
+    limits.inputBytesPerDay,
   ]);
   if (!Array.isArray(reply) || typeof reply[0] !== "string") throw new Error("Invalid reservation response.");
   if (reply[0] !== "reserved") return { ok: false, reason: reply[0], retryAfter: Number(reply[1]) || 60 };
   const day = typeof reply[2] === "string" ? reply[2] : prepared.day;
-  const month = typeof reply[3] === "string" ? reply[3] : prepared.month;
-  return { ok: true, reservation: { id, inputBytes: input.inputBytes, estimateMicrodollars: input.estimateMicrodollars, day, month } };
+  return {
+    ok: true,
+    reservation: {
+      id,
+      inputBytes: input.inputBytes,
+      inputTokens: input.inputTokens,
+      maxOutputTokens: input.maxOutputTokens,
+      reservedTokens: input.inputTokens + input.maxOutputTokens,
+      day,
+    },
+  };
 }
 
 export type ProviderStartResult = "started" | "disabled" | "accounting_blocked" | "invalid_session" | "invalid_reservation" | "expired" | "duplicate";
 
-export async function markAssistantProviderStarted(redis: RedisEval, config: AssistantProductionConfig, identity: string, session: string, id: string): Promise<ProviderStartResult> {
+export async function markAssistantProviderStarted(
+  redis: RedisEval,
+  config: AssistantProductionConfig,
+  identity: string,
+  session: string,
+  id: string,
+): Promise<ProviderStartResult> {
   const prepared = keys(config, id, identity, session, new Date());
   const reply = await redis.eval(startProviderScript, [
-    redisKey(config, "assistant:emergency"), redisKey(config, `assistant:session:${session}`),
-    prepared.reservation, prepared.globalLeases, prepared.sessionLeases,
+    redisKey(config, "assistant:emergency"),
+    redisKey(config, `assistant:session:${session}`),
+    prepared.reservation,
+    prepared.globalLeases,
+    prepared.sessionLeases,
     redisKey(config, "assistant:accounting:blocked"),
-  ], [id, identity, session, ASSISTANT_PRODUCTION_LIMITS.providerLeaseSeconds,
-    ASSISTANT_PRODUCTION_LIMITS.concurrencyKeyTtlSeconds]);
+  ], [id, identity, session, limitsFor(config).providerLeaseSeconds, limitsFor(config).concurrencyKeyTtlSeconds]);
   if (!Array.isArray(reply) || typeof reply[0] !== "string") throw new Error("Invalid provider-start response.");
   const result = reply[0] as ProviderStartResult;
   if (!["started", "disabled", "accounting_blocked", "invalid_session", "invalid_reservation", "expired", "duplicate"].includes(result)) {
@@ -243,44 +344,70 @@ export async function markAssistantProviderStarted(redis: RedisEval, config: Ass
   return result;
 }
 
-async function refundAssistantReservation(redis: RedisEval, config: AssistantProductionConfig, reservation: ProductionReservation, identity: string, session: string, state: "reserved" | "started"): Promise<boolean> {
-  const prepared = keys(config, reservation.id, identity, session, new Date(`${reservation.day}T12:00:00Z`));
+async function refundAssistantReservation(
+  redis: RedisEval,
+  config: AssistantProductionConfig,
+  reservation: ProductionReservation,
+  identity: string,
+  session: string,
+  state: "reserved" | "started",
+): Promise<boolean> {
+  const prepared = keys(config, reservation.id, "", session, new Date(`${reservation.day}T12:00:00Z`));
   return Number(await redis.eval(refundUnstartedScript, [
-    prepared.reservation, redisKey(config, `assistant:spend:day:${reservation.day}`),
-    redisKey(config, `assistant:spend:month:${reservation.month}`),
-    redisKey(config, `assistant:accounting:guard:day:${reservation.day}`),
-    redisKey(config, `assistant:accounting:guard:month:${reservation.month}`),
-    redisKey(config, "assistant:accounting:blocked"), prepared.globalLeases, prepared.sessionLeases,
-  ], [reservation.id, state])) === 1;
+    prepared.reservation,
+    redisKey(config, `assistant:tokens:day:${reservation.day}`),
+    redisKey(config, `assistant:tokens:session:${session}:${reservation.day}`),
+    redisKey(config, `assistant:accounting:guard:tokens:day:${reservation.day}`),
+    redisKey(config, `assistant:accounting:guard:tokens:session:${session}:${reservation.day}`),
+    redisKey(config, "assistant:accounting:blocked"),
+    prepared.globalLeases,
+    prepared.sessionLeases,
+    redisKey(config, `assistant:input:day:${reservation.day}`),
+    redisKey(config, `assistant:accounting:guard:input:day:${reservation.day}`),
+  ], [reservation.id, state, identity, session])) === 1;
 }
 
-export async function refundUnstartedAssistantReservation(redis: RedisEval, config: AssistantProductionConfig, reservation: ProductionReservation, identity: string, session: string): Promise<boolean> {
+export function refundUnstartedAssistantReservation(redis: RedisEval, config: AssistantProductionConfig, reservation: ProductionReservation, identity: string, session: string): Promise<boolean> {
   return refundAssistantReservation(redis, config, reservation, identity, session, "reserved");
 }
 
-export async function refundConfirmedUninvokedAssistantReservation(redis: RedisEval, config: AssistantProductionConfig, reservation: ProductionReservation, identity: string, session: string): Promise<boolean> {
+export function refundConfirmedUninvokedAssistantReservation(redis: RedisEval, config: AssistantProductionConfig, reservation: ProductionReservation, identity: string, session: string): Promise<boolean> {
   return refundAssistantReservation(redis, config, reservation, identity, session, "started");
 }
 
-export async function settleAssistantReservation(redis: RedisEval, config: AssistantProductionConfig, reservation: ProductionReservation, identity: string, session: string, usage: { inputTokens: number; outputTokens: number }): Promise<boolean> {
-  const actual = estimateMicrodollars(usage.inputTokens, usage.outputTokens, config.model === "gpt-6.1-sol" ? 2 : 1, config.model === "gpt-6.1-sol" ? 10 : 5);
+export async function settleAssistantReservation(
+  redis: RedisEval,
+  config: AssistantProductionConfig,
+  reservation: ProductionReservation,
+  identity: string,
+  session: string,
+  usage: { inputTokens: number; outputTokens: number },
+): Promise<boolean> {
+  if (![usage.inputTokens, usage.outputTokens].every((value) => Number.isSafeInteger(value) && value >= 0)) {
+    throw new Error("Invalid assistant usage data.");
+  }
   const prepared = keys(config, reservation.id, identity, session, new Date(`${reservation.day}T12:00:00Z`));
   return Number(await redis.eval(settleScript, [
-    prepared.reservation, redisKey(config, `assistant:spend:day:${reservation.day}`),
-    redisKey(config, `assistant:spend:month:${reservation.month}`),
-    redisKey(config, `assistant:accounting:guard:day:${reservation.day}`),
-    redisKey(config, `assistant:accounting:guard:month:${reservation.month}`),
-    redisKey(config, "assistant:accounting:blocked"), prepared.globalLeases, prepared.sessionLeases,
-  ], [reservation.id, actual, usage.inputTokens, usage.outputTokens])) === 1;
+    prepared.reservation,
+    redisKey(config, `assistant:tokens:day:${reservation.day}`),
+    redisKey(config, `assistant:tokens:session:${session}:${reservation.day}`),
+    redisKey(config, `assistant:accounting:guard:tokens:day:${reservation.day}`),
+    redisKey(config, `assistant:accounting:guard:tokens:session:${session}:${reservation.day}`),
+    redisKey(config, "assistant:accounting:blocked"),
+    prepared.globalLeases,
+    prepared.sessionLeases,
+    redisKey(config, `assistant:input:day:${reservation.day}`),
+    redisKey(config, `assistant:accounting:guard:input:day:${reservation.day}`),
+  ], [reservation.id, usage.inputTokens, usage.outputTokens, identity, session])) === 1;
 }
 
 export async function retainUncertainAssistantReservation(redis: RedisEval, config: AssistantProductionConfig, reservation: ProductionReservation, identity: string, session: string): Promise<boolean> {
   const prepared = keys(config, reservation.id, identity, session, new Date(`${reservation.day}T12:00:00Z`));
-  return Number(await redis.eval(uncertainScript, [prepared.reservation], [reservation.id])) === 1;
+  return Number(await redis.eval(uncertainScript, [prepared.reservation], [reservation.id, identity, session])) === 1;
 }
 
 export async function retainTerminalUnknownAssistantUsage(redis: RedisEval, config: AssistantProductionConfig, reservation: ProductionReservation, identity: string, session: string): Promise<boolean> {
   const prepared = keys(config, reservation.id, identity, session, new Date(`${reservation.day}T12:00:00Z`));
   return Number(await redis.eval(terminalUnknownUsageScript,
-    [prepared.reservation, prepared.globalLeases, prepared.sessionLeases], [reservation.id])) === 1;
+    [prepared.reservation, prepared.globalLeases, prepared.sessionLeases], [reservation.id, identity, session])) === 1;
 }

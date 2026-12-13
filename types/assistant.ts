@@ -12,6 +12,14 @@ export type AssistantMode =
   | "job-description"
   | "resume-recommendation";
 
+export type AssistantResponseMode =
+  | "local-retrieval"
+  | "local-analysis"
+  | "local-unsupported"
+  | "local-generative"
+  | "external-generative"
+  | "local-fallback";
+
 export interface AssistantMessage {
   role: "user" | "assistant";
   content: string;
@@ -97,6 +105,8 @@ export interface AssistantPhilosophy {
 }
 
 export interface AssistantKnowledge {
+  schemaVersion: 1;
+  contentVersion: string;
   name: string;
   identity: string;
   summary: string;
@@ -139,7 +149,7 @@ export interface AssistantReply {
       id: string;
       text: string;
       category: string;
-      status: "documented" | "related" | "not-established";
+      status: "documented" | "related" | "not-established" | "insufficient-information";
       explanation: string;
       evidence: readonly AssistantCitation[];
     }[];
