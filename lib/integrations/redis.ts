@@ -1,8 +1,13 @@
 import "server-only";
 import { Redis } from "@upstash/redis";
-import type { ContactConfig } from "./config";
 
-export function contactRedis(config: ContactConfig): Redis {
+export interface RedisConfiguration {
+  redisUrl: string;
+  redisToken: string;
+  namespace: string;
+}
+
+export function contactRedis(config: RedisConfiguration): Redis {
   return new Redis({
     url: config.redisUrl,
     token: config.redisToken,
@@ -11,7 +16,7 @@ export function contactRedis(config: ContactConfig): Redis {
   });
 }
 
-export function redisKey(config: ContactConfig, suffix: string): string {
+export function redisKey(config: RedisConfiguration, suffix: string): string {
   const environment = process.env.VERCEL_ENV === "production" ? "production"
     : process.env.VERCEL_ENV === "preview" ? "preview" : "development";
   return `dual-edge:${environment}:${config.namespace}:v1:${suffix}`;
