@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test lib/*.test.mjs",
+    "test:assistant:redis": "node scripts/run-assistant-redis-tests.mjs",
     "evaluate:assistant": "node --env-file-if-exists=.env.local scripts/evaluate-assistant.mjs"
   },
   "dependencies": {

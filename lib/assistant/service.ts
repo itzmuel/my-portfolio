@@ -61,10 +61,12 @@ export async function executeAssistantRequest(
   model: string,
   signal?: AbortSignal,
   onUsage?: (inputTokens: number, outputTokens: number) => void,
+  onTerminalOutcome?: () => void,
+  timeoutMs?: number,
 ): Promise<AssistantReply> {
   const { request, context, actions, input, instructions } = prepared;
   const output = await provider.generate({
-    model, instructions, input, signal, onUsage,
+    model, instructions, input, signal, onUsage, onTerminalOutcome, timeoutMs,
     maxOutputTokens: ASSISTANT_OUTPUT_TOKENS[request.mode],
     schema: getAssistantOutputSchema(request.mode),
   });
