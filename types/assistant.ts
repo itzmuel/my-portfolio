@@ -145,6 +145,12 @@ export interface AssistantReply {
   citations: readonly AssistantCitation[];
   actions: readonly AssistantAction[];
   jobAnalysis?: {
+    summary?: {
+      extractedRequirements: number;
+      analyzedRequirements: number;
+      omittedRequirements: number;
+      partialReason?: string;
+    };
     requirements: readonly {
       id: string;
       text: string;

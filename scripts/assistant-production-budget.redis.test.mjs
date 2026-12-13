@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import {
   ASSISTANT_PRODUCTION_LIMITS,
+  acquireAssistantProviderPermit,
   markAssistantProviderStarted,
+  recordAssistantProviderFailure,
+  recordAssistantProviderSuccess,
   reserveProductionAssistantBudget,
   refundConfirmedUninvokedAssistantReservation,
   refundUnstartedAssistantReservation,
@@ -247,6 +250,69 @@ test("Redis unavailability rejects reservation without an in-memory fallback", a
   await assert.rejects(reserveProductionAssistantBudget(unavailable, config, {
     identity: "client", session: "session", inputBytes: 10, inputTokens: 10, maxOutputTokens: 10,
   }));
+});
+
+test("the shared provider circuit opens after repeated failures and allows one half-open probe", async () => {
+  const first = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(first.allowed, true);
+  if (!first.allowed) return;
+  assert.equal(await recordAssistantProviderFailure(redis, config, first.permit, {
+    category: "timeout",
+  }), true);
+
+  const second = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(second.allowed, true);
+  if (!second.allowed) return;
+  assert.equal(await recordAssistantProviderFailure(redis, config, second.permit, {
+    category: "provider_unavailable",
+  }), true);
+
+  const third = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(third.allowed, true);
+  if (!third.allowed) return;
+  assert.equal(await recordAssistantProviderFailure(redis, config, third.permit, {
+    category: "timeout",
+  }), true);
+  const blocked = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(blocked.allowed, false);
+  assert.ok(blocked.retryAfter > 0);
+
+  const nowSeconds = Math.floor(Date.now() / 1_000);
+  await client.command(
+    "HSET", key("assistant:circuit:groq"),
+    "openUntil", String(nowSeconds - 1), "generation", "7", "failures", "3",
+  );
+  const probe = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(probe.allowed, true);
+  if (!probe.allowed) return;
+  const concurrentProbe = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(concurrentProbe.allowed, false);
+  assert.equal(await recordAssistantProviderSuccess(redis, config, probe.permit), true);
+  assert.equal((await acquireAssistantProviderPermit(redis, config)).allowed, true);
+});
+
+test("provider Retry-After and authentication failures receive bounded cooldowns", async () => {
+  const permit = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(permit.allowed, true);
+  if (!permit.allowed) return;
+  assert.equal(await recordAssistantProviderFailure(redis, config, permit.permit, {
+    category: "rate_limited",
+    retryAfterSeconds: 120,
+  }), true);
+  const blocked = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(blocked.allowed, false);
+  assert.ok(blocked.retryAfter >= 119 && blocked.retryAfter <= 120);
+
+  await clearNamespace();
+  const authPermit = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(authPermit.allowed, true);
+  if (!authPermit.allowed) return;
+  assert.equal(await recordAssistantProviderFailure(redis, config, authPermit.permit, {
+    category: "authentication",
+  }), true);
+  const authBlocked = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(authBlocked.allowed, false);
+  assert.ok(authBlocked.retryAfter > 0 && authBlocked.retryAfter <= 300);
 });
 
 function key(suffix) {

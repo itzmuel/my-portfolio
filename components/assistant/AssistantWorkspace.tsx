@@ -21,7 +21,7 @@ export function AssistantWorkspace({
   const latestTurn = [...turns].reverse().find((turn) => turn.role === "assistant");
   const latestEvidence = [...new Map([
     ...(latestTurn?.citations ?? []),
-    ...(latestTurn?.jobAnalysis?.flatMap((requirement) => requirement.evidence) ?? []),
+    ...(latestTurn?.jobAnalysis?.requirements.flatMap((requirement) => requirement.evidence) ?? []),
   ].map((citation) => [citation.id, citation])).values()];
 
   return (

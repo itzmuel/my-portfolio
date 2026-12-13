@@ -31,11 +31,13 @@ npm run build
 
 Open [http://localhost:3000](http://localhost:3000). Recruiter resources are at `/recruiter` and `/recruiter/resumes`; the assistant workspace is at `/assistant`.
 
+The dependency review updated Next.js and `eslint-config-next` to 16.5.1, Vitest to 4.1.12, and affected compatible transitive packages without forced major upgrades. At this correction, both `npm audit` and `npm audit --omit=dev` report zero advisories; rerun both before provider activation and after dependency changes.
+
 ## Dual Edge assistant
 
 ### Local-first behavior
 
-The deterministic local assistant is enabled by default and requires no provider key, Redis or Turnstile. It answers from published portfolio evidence, supports role and project navigation, and compares job descriptions against the published evidence. A job description is sent to this site's same-origin route for processing, held only for the current browser session/request, not written to Redis, and never forwarded to an external inference provider. Rule-based matching is not equivalent to generative AI reasoning and does not assess hiring suitability.
+The deterministic local assistant is enabled by default and requires no provider key, Redis or Turnstile. It answers from published portfolio evidence, supports role and project navigation, and compares job descriptions against published evidence. Portfolio questions, job-description analysis and résumé recommendations remain available without verification. Turnstile is optional and is requested only before an eligible public question can use an explicitly enabled production provider. A job description is sent to this site's same-origin route for processing, held only for the current browser session/request, not written to Redis, and never forwarded to an external inference provider. Request bodies, descriptions, extracted requirements and local request frequency are bounded; a best-effort per-runtime limit of 120 requests per minute protects the Redis-independent local path. This in-memory limit is not a distributed quota. Rule-based matching is not equivalent to generative AI reasoning and does not assess hiring suitability.
 
 Conversation content is not persisted by this application. No analytics or error-monitoring SDK is configured to collect assistant prompts. Error logging records only error categories/names, not messages, job descriptions or model responses.
 
@@ -43,7 +45,7 @@ Responses are not cached. Local retrieval does not need a cache, and avoiding on
 
 ### Optional local Ollama development
 
-Ollama is optional and is never needed by production. Install and run Ollama locally, then set `OLLAMA_ENABLED=true`, `OLLAMA_MODEL` to a model already installed locally, and (if needed) `OLLAMA_BASE_URL=http://127.0.0.1:11434` in `.env.local`. The application accepts only loopback HTTP endpoints, applies a local in-memory token/request budget, and rejects Ollama in production. Local model output may be inaccurate; verify factual claims against citations.
+Ollama is optional and is never needed by production. Install and run Ollama locally, then set `OLLAMA_ENABLED=true`, `OLLAMA_MODEL` to an installed model's exact name, `OLLAMA_ALLOWED_MODELS` to an explicit comma-separated allowlist containing that name, `AI_FREE_ONLY=true`, and `AI_PRIVACY_MODE=strict` in `.env.local`. The application accepts only literal loopback HTTP addresses, rejects redirects and cloud model names, confirms the model appears in Ollama's local `/api/tags` response, applies the configured in-memory request/token/output limits, and rejects Ollama in production. No remote endpoint or personal computer is required by the live website. Local model output may be inaccurate; verify factual claims against citations.
 
 ### Groq production inference: unverified and disabled
 
@@ -58,7 +60,7 @@ Before any activation, the owner must:
 5. Set `GROQ_MODEL` and `AI_ALLOWED_MODELS` to the exact same approved model, then set `GROQ_API_KEY`, `AI_FREE_PLAN_VERIFIED=true`, `AI_PROVIDER_PRIVACY_VERIFIED=true`, `AI_MODEL_APPROVED=true`, `AI_EXTERNAL_ENABLED=true`, `AI_PRIMARY_PROVIDER=groq`, `AI_FALLBACK_PROVIDER=local`, `AI_MAX_PROVIDER_ATTEMPTS=1`, `ASSISTANT_ENABLED=true` and `ASSISTANT_PRODUCTION_ENABLED=true`.
 6. Only after every Phase 7 correction, Phase 8 factual-grounding evaluation, production security review and isolated Redis test is accepted, enable the Redis emergency switch described below.
 
-External requests are restricted to a fixed canonical public-portfolio synthesis question and approved public facts. Raw visitor questions, prior conversation history, job descriptions, recruiter content and uploaded résumés are not sent. Job-description matching stays in the deterministic local path. Provider usage is reserved before invocation; unknown usage retains the maximum token reservation. No provider requests are needed for repository tests.
+External requests are limited to fixed canonical intent templates for approved public portfolio topics and evidence identifiers selected from the verified public knowledge base. Raw visitor messages, prior conversation history, job descriptions, recruiter content and uploaded résumé data are not sent. Unknown or ambiguous requests stay local. Job-description matching stays in the deterministic local path. Provider usage is reserved before invocation; unknown usage retains the maximum token reservation. No provider requests are needed for repository tests.
 
 ### Distributed production ceilings
 
@@ -77,7 +79,7 @@ The limits are upper bounds; environment values may only lower them.
 | Session token allowance | 5,000 estimated/reserved tokens/UTC day |
 | Provider | 8-second timeout; one attempt; no automatic retry |
 
-Token reservations are conservative estimates; input token estimates use prepared UTF-8 bytes plus a fixed margin. Quotas are not claims about provider billing. Redis Lua scripts reserve and settle token and input-byte counters atomically, bind reservations to the session/client, preserve original UTC-day attribution, and fail closed on missing accounting data. A confirmed terminal provider response without usage retains the reservation but releases concurrency; uncertain timeouts/cancellations retain the reservation and the bounded concurrency lease. Records and leases expire; no raw prompt or job-description record is stored in Redis. See [docs/ai-budget-controls.md](./docs/ai-budget-controls.md).
+Token reservations are conservative estimates calculated from the exact serialized provider request body plus a fixed margin; the configured output limit is passed unchanged through reservation and provider execution. Provider-reported reasoning tokens are included where exposed. Quotas are not claims about provider billing. Redis Lua scripts reserve and settle token and input-byte counters atomically, bind reservations to the session/client, preserve original UTC-day attribution, and fail closed on missing accounting data. A confirmed terminal provider response without usage retains the reservation but releases concurrency; uncertain timeouts/cancellations retain the reservation and bounded concurrency lease. A namespaced Redis circuit breaker honors bounded `Retry-After`, cools down on provider/auth/model failures, and permits only one half-open recovery probe. Records and leases expire; no raw prompt or job-description record is stored in Redis. See [docs/ai-budget-controls.md](./docs/ai-budget-controls.md).
 
 Production sessions use an `assistant_session` Turnstile action and the existing host-only, HttpOnly, Secure, SameSite=Lax `__Host-dual-edge-session` cookie. Redis holds only an HMAC digest bound to a pseudonymous client identity; session records expire after 30 minutes. Floating and dedicated assistant surfaces share the same cookie/session.
 
@@ -107,8 +109,10 @@ Redis stores only contact token digests, idempotency records, client-scoped keye
 - The code and regression tests now explicitly reject municipal deployment claims, retain campaign attribution, distinguish cumulative footfall from unique visitors, preserve certification negation, flag contradictory job requirements and validate evidence objects.
 - Complete owner review of every public evidence source and run the complete local evaluation suite before declaring factual grounding complete.
 - Automated React interaction coverage and all Phase 10 integration/production checks must pass before any provider activation.
-- A response cache and distributed provider circuit breaker have not been added; local fallback is immediate and one bounded provider attempt is allowed only after all gates pass.
-- The production dependency audit currently reports seven advisories, including two critical findings affecting the pinned Next.js dependency. Resolve these through a reviewed, supported Next.js upgrade before any provider activation; no forced upgrade was applied.
+- A response cache remains intentionally deferred. The shared Redis provider circuit breaker is implemented but must pass the isolated integration suite before activation.
+- The project does not configure an application analytics or performance-monitoring SDK. Hosting-platform telemetry and retention settings have not been independently reviewed; no private assistant content should be added to analytics or error monitoring.
+- Résumé PDFs do not support full Unicode font rendering: text is normalized to ASCII and unsupported code points are written as `[U+XXXX]`. This remains an outstanding compatibility limitation.
+- Re-run the production dependency audit after the reviewed dependency updates; do not activate while any production-exploitable advisory remains unmitigated.
 - Groq account/free-plan/privacy/model verification is outstanding; production external inference remains disabled.
 
 ## Résumé rendering note

@@ -25,6 +25,16 @@ export interface PreparedAssistantRequest {
   instructions: string;
 }
 
+export function resolveAssistantOutputTokenLimit(
+  mode: AssistantRequest["mode"],
+  configuredLimit: number,
+): number {
+  if (!Number.isSafeInteger(configuredLimit) || configuredLimit < 1) {
+    throw new Error("Invalid assistant output token limit.");
+  }
+  return Math.min(ASSISTANT_OUTPUT_TOKENS[mode], configuredLimit);
+}
+
 export function prepareAssistantRequest(
   request: AssistantRequest,
   knowledge: AssistantKnowledge,
@@ -100,11 +110,16 @@ export async function executeAssistantRequest(
   onUsage?: (inputTokens: number, outputTokens: number) => void,
   onTerminalOutcome?: () => void,
   timeoutMs?: number,
+  maxOutputTokens = ASSISTANT_OUTPUT_TOKENS[prepared.request.mode],
 ): Promise<AssistantReply> {
   const { request, context, actions, input, instructions } = prepared;
+  if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 ||
+      maxOutputTokens > ASSISTANT_OUTPUT_TOKENS[request.mode]) {
+    throw new Error("Invalid assistant output token limit.");
+  }
   const output = await provider.generate({
     model, instructions, input, signal, onUsage, onTerminalOutcome, timeoutMs,
-    maxOutputTokens: ASSISTANT_OUTPUT_TOKENS[request.mode],
+    maxOutputTokens,
     schema: getAssistantOutputSchema(request.mode),
   });
   const reply = parseAssistantProviderOutput(output, context.evidence, actions, request);

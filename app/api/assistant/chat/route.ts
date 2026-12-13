@@ -4,16 +4,20 @@ import {
   isPublicRoleId,
   parseAssistantRequest,
   ASSISTANT_LIMITS,
-  ASSISTANT_OUTPUT_TOKENS,
-  getAssistantOutputSchema,
 } from "@/lib/assistant/core";
 import { getAssistantConfiguration, getOllamaDevelopmentConfig } from "@/lib/assistant/config";
 import { assistantKnowledge } from "@/lib/assistant/knowledge";
-import { groqAssistantProvider, ollamaAssistantProvider } from "@/lib/assistant/provider";
+import {
+  AssistantProviderError,
+  estimateProviderInput,
+  groqAssistantProvider,
+  ollamaAssistantProvider,
+} from "@/lib/assistant/provider";
 import {
   executeAssistantRequest,
   prepareAssistantRequest,
   prepareBoundedPublicProviderRequest,
+  resolveAssistantOutputTokenLimit,
 } from "@/lib/assistant/service";
 import { generateLocalAssistantReply, prepareLocalAssistantRequest } from "@/lib/assistant/local-answer";
 import { prepareCanonicalExternalRequest, type CanonicalExternalRequest } from "@/lib/assistant/privacy";
@@ -24,8 +28,12 @@ import { contactRedis, redisKey } from "@/lib/integrations/redis";
 import { requestIdentity } from "@/lib/security/request-identity";
 import { ASSISTANT_SESSION_COOKIE, validateAssistantSession } from "@/lib/assistant/production-session";
 import { reserveAssistantBudget } from "@/lib/assistant/limits";
+import { reserveLocalAssistantRequest } from "@/lib/assistant/local-request-budget";
 import {
+  acquireAssistantProviderPermit,
   markAssistantProviderStarted,
+  recordAssistantProviderFailure,
+  recordAssistantProviderSuccess,
   refundConfirmedUninvokedAssistantReservation,
   refundUnstartedAssistantReservation,
   reserveProductionAssistantBudget,
@@ -36,6 +44,7 @@ import {
 import type { AssistantReply, AssistantRequest, AssistantResponseMode } from "@/types/assistant";
 import type { AssistantProductionConfig } from "@/lib/assistant/production-config";
 import type { ProductionReservation } from "@/lib/assistant/production-budget";
+import type { ProviderCircuitPermit } from "@/lib/assistant/production-budget";
 import type { LocalAssistantResult } from "@/lib/assistant/local-answer";
 import type { PreparedAssistantRequest } from "@/lib/assistant/service";
 
@@ -68,14 +77,13 @@ function localFallback(local: LocalAssistantResult): Response {
   }, 200);
 }
 
-function estimatePreparedInput(prepared: PreparedAssistantRequest): { inputBytes: number; inputTokens: number } {
-  const byteCount = new TextEncoder().encode(JSON.stringify({
-    model: prepared.request.mode,
-    instructions: prepared.instructions,
-    input: prepared.input,
-    schema: getAssistantOutputSchema(prepared.request.mode),
-  })).length;
-  return { inputBytes: byteCount, inputTokens: byteCount + 256 };
+function estimatePreparedInput(
+  prepared: PreparedAssistantRequest,
+  provider: "groq" | "ollama",
+  model: string,
+  maxOutputTokens: number,
+): { inputBytes: number; inputTokens: number } {
+  return estimateProviderInput(provider, model, prepared.instructions, prepared.input, maxOutputTokens);
 }
 
 function readSessionCookie(request: Request): string | null {
@@ -103,6 +111,8 @@ async function tryProductionGroq(
   let providerStarted = false;
   let providerInvoked = false;
   let providerTerminal = false;
+  let providerSucceeded = false;
+  let circuitPermit: ProviderCircuitPermit | null = null;
   const usage: { value: { inputTokens: number; outputTokens: number } | null } = { value: null };
 
   try {
@@ -120,17 +130,26 @@ async function tryProductionGroq(
     if (validation === "invalid") return { sessionExpired: true };
     if (validation !== "valid" || !sessionDigest || signal.aborted) return null;
 
-    const prepared = prepareBoundedPublicProviderRequest(
-      prepareAssistantRequest(parsed, assistantKnowledge, getEligibleStaticResumeVariants),
+    const circuit = await acquireAssistantProviderPermit(productionRedis, config);
+    if (!circuit.allowed) return null;
+    circuitPermit = circuit.permit;
+
+    const canonicalEvidenceIds = new Set(canonical.publicEvidenceIds);
+    const publicPrepared = prepareAssistantRequest(
+      parsed, assistantKnowledge, getEligibleStaticResumeVariants,
     );
-    const estimated = estimatePreparedInput(prepared);
+    const prepared = prepareBoundedPublicProviderRequest({
+      ...publicPrepared,
+      context: {
+        ...publicPrepared.context,
+        evidence: assistantKnowledge.evidence.filter((item) => canonicalEvidenceIds.has(item.key)),
+      },
+    });
+    const maxOutputTokens = resolveAssistantOutputTokenLimit(parsed.mode, config.limits.outputTokensPerRequest);
+    const estimated = estimatePreparedInput(prepared, "groq", config.model, maxOutputTokens);
     if (estimated.inputTokens > config.limits.inputTokensPerRequest ||
         deadline - Date.now() < config.timeoutMs + ACCOUNTING_RESERVE_MS) return null;
 
-    const maxOutputTokens = Math.min(
-      ASSISTANT_OUTPUT_TOKENS[parsed.mode],
-      config.limits.outputTokensPerRequest,
-    );
     const reserved = await reserveProductionAssistantBudget(productionRedis, config, {
       identity,
       session: sessionDigest,
@@ -177,7 +196,10 @@ async function tryProductionGroq(
       },
       () => { providerTerminal = true; },
       timeoutMs,
+      maxOutputTokens,
     );
+    providerSucceeded = true;
+    await recordAssistantProviderSuccess(productionRedis, config, circuitPermit);
     if (reply.answer.length > ASSISTANT_LIMITS.responseCharacters) throw new Error("Invalid assistant response.");
     if (usage.value) {
       if (!await settleAssistantReservation(productionRedis, config, reservation, identity, sessionDigest, usage.value)) {
@@ -189,6 +211,18 @@ async function tryProductionGroq(
     reservation = null;
     return { reply };
   } catch (error) {
+    if (providerInvoked && !providerSucceeded && circuitPermit && productionRedis) {
+      try {
+        await recordAssistantProviderFailure(productionRedis, config, circuitPermit, {
+          category: error instanceof AssistantProviderError ? error.category : "provider_unavailable",
+          ...(error instanceof AssistantProviderError && error.retryAfterSeconds !== undefined
+            ? { retryAfterSeconds: error.retryAfterSeconds }
+            : {}),
+        });
+      } catch {
+        console.error("Dual Edge provider circuit state is unavailable.");
+      }
+    }
     if (reservation && productionRedis) {
       try {
         if (providerInvoked) {
@@ -217,10 +251,13 @@ async function tryDevelopmentOllama(
   const config = getOllamaDevelopmentConfig();
   if (!config || signal.aborted) return null;
   const prepared = prepareAssistantRequest(parsed, assistantKnowledge, getEligibleStaticResumeVariants);
-  const { inputTokens } = estimatePreparedInput(prepared);
-  const outputTokens = Math.min(ASSISTANT_OUTPUT_TOKENS[parsed.mode], 500);
-  const budget = reserveAssistantBudget(inputTokens, outputTokens);
-  if (!budget.allowed || inputTokens > 4_000 || deadline - Date.now() < config.timeoutMs + ACCOUNTING_RESERVE_MS) {
+  const outputTokens = resolveAssistantOutputTokenLimit(parsed.mode, config.limits.outputTokensPerRequest);
+  const estimated = estimatePreparedInput(prepared, "ollama", config.model, outputTokens);
+  const budget = reserveAssistantBudget(
+    estimated.inputTokens, outputTokens, Date.now(), config.limits,
+  );
+  if (!budget.allowed || estimated.inputTokens > config.limits.inputTokensPerRequest ||
+      deadline - Date.now() < config.timeoutMs + ACCOUNTING_RESERVE_MS) {
     if (budget.allowed) budget.release();
     return null;
   }
@@ -236,6 +273,7 @@ async function tryDevelopmentOllama(
       },
       undefined,
       Math.min(config.timeoutMs, deadline - Date.now() - ACCOUNTING_RESERVE_MS),
+      outputTokens,
     );
     if (usage.value) budget.settle(usage.value.inputTokens, usage.value.outputTokens);
     else budget.retain();
@@ -260,6 +298,13 @@ export async function POST(request: Request) {
   }
   const configuration = getAssistantConfiguration();
   if (!configuration.enabled) return jsonResponse({ error: "Local assistant functionality is disabled." }, 503);
+  const localRequest = reserveLocalAssistantRequest();
+  if (!localRequest.allowed) {
+    return jsonResponse({
+      code: "local_rate_limit",
+      error: "The assistant is receiving too many requests. Please retry shortly.",
+    }, 429, localRequest.retryAfterSeconds);
+  }
 
   let bodyRead: Awaited<ReturnType<typeof readLimitedBody>>;
   try {

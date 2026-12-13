@@ -18,6 +18,7 @@ import type {
   AssistantCitation,
   AssistantMessage,
   AssistantMode,
+  AssistantReply,
   AssistantResponseMode,
 } from "@/types/assistant";
 import type { RecruiterRoleOption } from "@/types/recruiter";
@@ -30,6 +31,8 @@ import {
 import { getAssistantSuggestedQuestion } from "@/lib/assistant/prompts";
 import { AssistantRetryState } from "@/lib/assistant/retry-state";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
+import { detectResponseLanguage } from "@/lib/assistant/language";
+import { classifyExternalIntent } from "@/lib/assistant/external-intents";
 
 export interface AssistantJobRequirement {
   id: string;
@@ -44,11 +47,12 @@ type AssistantResponseLanguage = "auto" | "en" | "fr" | "es" | "de";
 
 export interface AssistantTurn extends AssistantMessage {
   requestMode: AssistantMode;
+  responseLanguage?: AssistantResponseLanguage;
   responseMode?: AssistantResponseMode;
   jobSession?: number;
   citations: readonly AssistantCitation[];
   actions: readonly AssistantAction[];
-  jobAnalysis?: readonly AssistantJobRequirement[];
+  jobAnalysis?: AssistantReply["jobAnalysis"];
 }
 
 interface RequestSnapshot {
@@ -130,9 +134,10 @@ function isCitation(value: unknown): value is AssistantCitation {
   );
 }
 
-function readJobAnalysis(value: unknown): readonly AssistantJobRequirement[] | undefined {
+function readJobAnalysis(value: unknown): AssistantReply["jobAnalysis"] {
   if (value === undefined) return undefined;
-  if (!isRecord(value) || !Array.isArray(value.requirements) || value.requirements.length > 20) {
+  if (!isRecord(value) || !Array.isArray(value.requirements) ||
+      value.requirements.length > ASSISTANT_LIMITS.jobAnalysisRequirements) {
     throw new Error("The assistant returned an invalid job analysis.");
   }
   const requirements = value.requirements.map((requirement): AssistantJobRequirement => {
@@ -164,7 +169,28 @@ function readJobAnalysis(value: unknown): readonly AssistantJobRequirement[] | u
       evidence: requirement.evidence,
     };
   });
-  return requirements;
+  let summary: NonNullable<AssistantReply["jobAnalysis"]>["summary"];
+  const summaryValue = value.summary;
+  if (summaryValue !== undefined) {
+    if (!isRecord(summaryValue) ||
+        !["extractedRequirements", "analyzedRequirements", "omittedRequirements"].every((key) =>
+          Number.isSafeInteger(summaryValue[key]) && Number(summaryValue[key]) >= 0,
+        ) ||
+        Number(summaryValue.analyzedRequirements) !== requirements.length ||
+        Number(summaryValue.extractedRequirements) !==
+          Number(summaryValue.analyzedRequirements) + Number(summaryValue.omittedRequirements) ||
+        (summaryValue.partialReason !== undefined &&
+          (typeof summaryValue.partialReason !== "string" || summaryValue.partialReason.length > 300))) {
+      throw new Error("The assistant returned an invalid job analysis summary.");
+    }
+    summary = {
+      extractedRequirements: Number(summaryValue.extractedRequirements),
+      analyzedRequirements: Number(summaryValue.analyzedRequirements),
+      omittedRequirements: Number(summaryValue.omittedRequirements),
+      ...(typeof summaryValue.partialReason === "string" ? { partialReason: summaryValue.partialReason } : {}),
+    };
+  }
+  return { requirements, ...(summary ? { summary } : {}) };
 }
 
 function readResponseMode(value: unknown): AssistantResponseMode {
@@ -284,7 +310,7 @@ function AssistantLinks({ turn }: { turn: AssistantTurn }) {
 }
 
 export function AssistantConversation({ compact = false }: { compact?: boolean }) {
-  const { turns, pending, mode } = useAssistant();
+  const { turns, pending, mode, requiresSession } = useAssistant();
   return (
     <ol
       className={`space-y-4 overflow-y-auto ${compact ? "max-h-[min(50vh,24rem)]" : "min-h-64 max-h-[58vh]"}`}
@@ -312,22 +338,15 @@ export function AssistantConversation({ compact = false }: { compact?: boolean }
           <p className="whitespace-pre-wrap break-words">{turn.content}</p>
           {turn.role === "assistant" && turn.responseMode ? (
             <p className="mt-2 text-[11px] text-slate-400" role="status">
-              {turn.responseMode === "local-analysis"
-                ? "Deterministic local analysis · not generative AI"
-                : turn.responseMode === "local-retrieval"
-                  ? "Answered from verified public portfolio information"
-                  : turn.responseMode === "local-unsupported"
-                    ? "Portfolio information could not verify this answer"
-                    : turn.responseMode === "local-generative"
-                      ? "Generated locally by your development model; verify factual claims against sources"
-                    : turn.responseMode === "local-fallback"
-                      ? "Advanced AI is unavailable; this is a local portfolio response"
-                      : "Advanced AI response based on public portfolio evidence"}
+              {responseModeLabel(turn.responseMode, turn.responseLanguage ?? "en", requiresSession)}
             </p>
           ) : null}
           {turn.role === "assistant" ? <AssistantLinks turn={turn} /> : null}
           {turn.role === "assistant" && turn.requestMode === "job-description" && mode === "job-description" && turn.jobAnalysis ? (
-            <AssistantJobAnalysisCards requirements={turn.jobAnalysis} />
+            <AssistantJobAnalysisCards
+              analysis={turn.jobAnalysis}
+              language={turn.responseLanguage ?? "auto"}
+            />
           ) : null}
         </li>
       ))}
@@ -341,26 +360,125 @@ export function AssistantConversation({ compact = false }: { compact?: boolean }
   );
 }
 
-function AssistantJobAnalysisCards({ requirements }: { requirements: readonly AssistantJobRequirement[] }) {
+function responseModeLabel(
+  mode: AssistantResponseMode,
+  language: AssistantResponseLanguage,
+  externalConfigured: boolean,
+): string {
+  const labels: Record<Exclude<AssistantResponseLanguage, "auto">, Record<AssistantResponseMode, string>> = {
+    en: {
+      "local-retrieval": externalConfigured
+        ? "Local portfolio answer · optional advanced response requires verification"
+        : "Answered from verified public portfolio information",
+      "local-analysis": "Deterministic local analysis · not generative AI",
+      "local-unsupported": "Portfolio information could not verify this answer",
+      "local-generative": "Generated locally by your development model; verify factual claims against sources",
+      "external-generative": "Advanced AI response based on public portfolio evidence",
+      "local-fallback": "Advanced AI is unavailable; this is a local portfolio response",
+    },
+    fr: {
+      "local-retrieval": externalConfigured
+        ? "Réponse locale du portfolio · la réponse avancée facultative nécessite une vérification"
+        : "Réponse fondée sur les informations publiques vérifiées du portfolio",
+      "local-analysis": "Analyse locale déterministe · pas une IA générative",
+      "local-unsupported": "Les informations du portfolio ne permettent pas de vérifier cette réponse",
+      "local-generative": "Généré localement par le modèle de développement; vérifiez les faits dans les sources",
+      "external-generative": "Réponse avancée fondée sur des éléments publics du portfolio",
+      "local-fallback": "L'IA avancée est indisponible; voici une réponse locale du portfolio",
+    },
+    es: {
+      "local-retrieval": externalConfigured
+        ? "Respuesta local del portafolio · la respuesta avanzada opcional requiere verificación"
+        : "Respuesta basada en información pública verificada del portafolio",
+      "local-analysis": "Análisis local determinista · no es IA generativa",
+      "local-unsupported": "La información del portafolio no permite verificar esta respuesta",
+      "local-generative": "Generado localmente por el modelo de desarrollo; verifica los hechos en las fuentes",
+      "external-generative": "Respuesta avanzada basada en evidencia pública del portafolio",
+      "local-fallback": "La IA avanzada no está disponible; esta es una respuesta local del portafolio",
+    },
+    de: {
+      "local-retrieval": externalConfigured
+        ? "Lokale Portfolio-Antwort · eine optionale erweiterte Antwort erfordert eine Verifizierung"
+        : "Antwort anhand verifizierter öffentlicher Portfolioangaben",
+      "local-analysis": "Deterministische lokale Analyse · keine generative KI",
+      "local-unsupported": "Diese Antwort lässt sich durch Portfolioangaben nicht verifizieren",
+      "local-generative": "Lokal mit dem Entwicklungsmodell erstellt; Fakten anhand der Quellen prüfen",
+      "external-generative": "Erweiterte Antwort anhand öffentlicher Portfolio-Belege",
+      "local-fallback": "Erweiterte KI ist nicht verfügbar; dies ist eine lokale Portfolio-Antwort",
+    },
+  };
+  return labels[language === "auto" ? "en" : language][mode];
+}
+
+function AssistantJobAnalysisCards({
+  analysis,
+  language,
+}: {
+  analysis: NonNullable<AssistantReply["jobAnalysis"]>;
+  language: AssistantResponseLanguage;
+}) {
+  const requirements = analysis.requirements;
   const statusStyles: Record<AssistantJobRequirement["status"], string> = {
     documented: "border-emerald-300/25 bg-emerald-300/10 text-emerald-100",
     related: "border-amber-300/25 bg-amber-300/10 text-amber-100",
     "not-established": "border-white/15 bg-white/[0.04] text-slate-300",
     "insufficient-information": "border-rose-300/25 bg-rose-300/10 text-rose-100",
   };
-  const statusLabels: Record<AssistantJobRequirement["status"], string> = {
-    documented: "Documented in portfolio",
-    related: "Related portfolio evidence",
-    "not-established": "Not established by published information",
-    "insufficient-information": "Insufficient or conflicting information",
+  const labels: Record<Exclude<AssistantResponseLanguage, "auto">, Record<AssistantJobRequirement["status"], string>> = {
+    en: {
+      documented: "Documented in portfolio",
+      related: "Related portfolio evidence",
+      "not-established": "Not established by published information",
+      "insufficient-information": "Insufficient or conflicting information",
+    },
+    fr: {
+      documented: "Documenté dans le portfolio",
+      related: "Éléments connexes dans le portfolio",
+      "not-established": "Non établi par les informations publiées",
+      "insufficient-information": "Informations insuffisantes ou contradictoires",
+    },
+    es: {
+      documented: "Documentado en el portafolio",
+      related: "Evidencia relacionada en el portafolio",
+      "not-established": "No establecido por la información publicada",
+      "insufficient-information": "Información insuficiente o contradictoria",
+    },
+    de: {
+      documented: "Im Portfolio dokumentiert",
+      related: "Verwandte Portfolio-Belege",
+      "not-established": "Durch veröffentlichte Informationen nicht belegt",
+      "insufficient-information": "Unzureichende oder widersprüchliche Informationen",
+    },
   };
+  const statusLabels = labels[language === "auto" ? "en" : language];
 
   if (!requirements.length) return null;
   return (
     <section className="mt-4 space-y-3" aria-label="Job description evidence analysis">
       <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-300">
-        Requirement evidence
+        {language === "fr" ? "Éléments relatifs aux exigences"
+          : language === "es" ? "Evidencia de requisitos"
+            : language === "de" ? "Nachweis der Anforderungen"
+              : "Requirement evidence"}
       </h3>
+      {analysis.summary ? (
+        <p className="text-xs leading-5 text-slate-300" role="status">
+          {analysis.summary.analyzedRequirements} / {analysis.summary.extractedRequirements}{" "}
+          {language === "fr" ? "exigences analysées" : language === "es" ? "requisitos analizados"
+            : language === "de" ? "Anforderungen analysiert" : "requirements analyzed"};{" "}
+          {analysis.summary.omittedRequirements}{" "}
+          {language === "fr" ? "non analysées" : language === "es" ? "no analizados"
+            : language === "de" ? "nicht analysiert" : "not analyzed"}.
+          {analysis.summary.partialReason ? ` ${analysis.summary.partialReason}` : ""}
+        </p>
+      ) : null}
+      {language !== "en" && language !== "auto" ? (
+        <p className="text-xs text-slate-400">
+          {language === "fr" ? "Les sources publiées peuvent rester en anglais."
+            : language === "es" ? "Las fuentes publicadas pueden permanecer en inglés."
+              : "Veröffentlichte Quellen können auf Englisch bleiben."}
+        </p>
+      ) : null}
       {requirements.map((requirement) => (
         <article key={requirement.id} className="rounded-lg border border-white/10 bg-background/60 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -405,7 +523,6 @@ export function AssistantComposer({
     turnstileSiteKey,
     sessionReady,
     sessionPending,
-    turnstileToken,
     turnstileReset,
     setTurnstileToken,
     mode,
@@ -442,6 +559,8 @@ export function AssistantComposer({
   }
 
   const contextualPrompt = getAssistantSuggestedQuestion(pathname);
+  const canRequestExternal = Boolean(draft.trim()) &&
+    classifyExternalIntent(mode, draft.trim()) !== null;
 
   return (
     <form onSubmit={handleSubmit} className="mt-4 space-y-3">
@@ -561,10 +680,12 @@ export function AssistantComposer({
           Dual Edge AI is not configured for this environment. No message has been sent.
         </p>
       ) : null}
-      {enabled && requiresSession && !sessionReady && turnstileSiteKey ? (
+      {enabled && canRequestExternal && requiresSession && !sessionReady && turnstileSiteKey ? (
         <div className="rounded-lg border border-white/10 p-3">
           <p className="mb-2 text-sm text-slate-200">
-            {sessionPending ? "Verifying your session…" : "Complete verification to start a secure assistant session."}
+            {sessionPending
+              ? "Verifying your session…"
+              : "Optional: verify to request an advanced response. You can submit now for a local portfolio answer without verification."}
           </p>
           <TurnstileWidget
             siteKey={turnstileSiteKey}
@@ -613,7 +734,6 @@ export function AssistantComposer({
           <button
             type="submit"
             disabled={!enabled || pending || sessionPending ||
-              (requiresSession && !sessionReady && !turnstileToken) ||
               (mode === "job-description" ? !jobDescription.trim() : !draft.trim())}
             className="min-h-11 rounded-full bg-developer px-5 py-2 text-sm font-semibold text-white hover:bg-developer/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-developer disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -722,7 +842,12 @@ export function AssistantProvider({
     setRetrySnapshot(null);
   }, [cancel]);
 
-  const execute = useCallback(async (snapshot: RequestSnapshot, append: boolean, clearDraft: boolean) => {
+  const execute = useCallback(async (
+    snapshot: RequestSnapshot,
+    append: boolean,
+    clearDraft: boolean,
+    forceLocalOnly = false,
+  ) => {
     const { question, mode: requestMode } = snapshot;
     if (!enabled || pendingRequestRef.current) return;
     pendingRequestRef.current = true;
@@ -757,22 +882,38 @@ export function AssistantProvider({
         ...(snapshot.responseLanguage !== "auto" ? { responseLanguage: snapshot.responseLanguage } : {}),
         messages: snapshot.messages,
       };
-      const response = await fetch("/api/assistant/chat", {
+      let response = await fetch("/api/assistant/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(forceLocalOnly ? { "x-assistant-local-only": "true" } : {}),
+        },
         body: JSON.stringify(requestBody),
         signal: controller.signal,
       });
       if (generation !== requestGenerationRef.current) return;
-      const result: unknown = await response.json();
+      let result: unknown = await response.json();
       if (generation !== requestGenerationRef.current) return;
+      let expiredSessionFallback = false;
+      if (response.status === 401 && isRecord(result) && result.code === "session_expired") {
+        setSessionReady(false);
+        setTurnstileToken("");
+        setTurnstileReset((current) => current + 1);
+        response = await fetch("/api/assistant/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-assistant-local-only": "true",
+          },
+          body: JSON.stringify(requestBody),
+          signal: controller.signal,
+        });
+        if (generation !== requestGenerationRef.current) return;
+        result = await response.json();
+        if (generation !== requestGenerationRef.current) return;
+        expiredSessionFallback = true;
+      }
       if (!response.ok) {
-        if (response.status === 401 && result && typeof result === "object" &&
-            "code" in result && result.code === "session_expired") {
-          setSessionReady(false);
-          setTurnstileToken("");
-          setTurnstileReset((current) => current + 1);
-        }
         const detail = result && typeof result === "object" && "error" in result && typeof result.error === "string"
           ? result.error
           : "The assistant could not complete this request.";
@@ -789,14 +930,24 @@ export function AssistantProvider({
       const assistantTurn: AssistantTurn = {
         role: "assistant",
         requestMode,
+        responseLanguage: snapshot.responseLanguage === "auto"
+          ? detectResponseLanguage(`${question} ${snapshot.jobDescription ?? ""}`)
+          : snapshot.responseLanguage,
         jobSession: snapshot.jobSession,
         responseMode: readResponseMode(result),
         ...reply,
       };
       setTurns((current) => [...current, assistantTurn].slice(-32));
-      retryStateRef.current.set(null);
-      setRetrySnapshot(null);
-      if (clearDraft) setDraft((current) => current.trim() === question ? "" : current);
+      if (expiredSessionFallback) {
+        retryStateRef.current.set(snapshot);
+        setRetrySnapshot(snapshot);
+        setDraft((current) => current.trim() === question || clearDraft ? question : current);
+        setError("Verification expired. A local answer is shown; verify again and manually retry if you want an advanced response.");
+      } else {
+        retryStateRef.current.set(null);
+        setRetrySnapshot(null);
+        if (clearDraft) setDraft((current) => current.trim() === question ? "" : current);
+      }
     } catch (error) {
       if (generation !== requestGenerationRef.current) return;
       if (error instanceof DOMException && error.name === "AbortError") return;
@@ -814,6 +965,7 @@ export function AssistantProvider({
   const send = useCallback(async (text: string, clearDraft = false) => {
     const question = text.trim();
     if (!enabled || pendingRequestRef.current || sessionInFlightRef.current || !question) return;
+    const externalEligible = requiresSession && classifyExternalIntent(mode, question) !== null;
     const jobSession = mode === "job-description" ? jobSessionRef.current : undefined;
     const userTurn: AssistantMessage = { role: "user", content: question };
     try {
@@ -822,11 +974,9 @@ export function AssistantProvider({
           (mode === "job-description" && turn.jobSession === jobSession)), userTurn],
         { mode, roleId, jobDescription, jobTitle, responseLanguage },
       );
-      if (requiresSession && !sessionReady) {
-        if (!turnstileToken) {
-          setError("Complete human verification before sending your message.");
-          return;
-        }
+      let sessionAvailable = sessionReady;
+      let verificationFailed = false;
+      if (externalEligible && !sessionAvailable && turnstileToken) {
         sessionInFlightRef.current = true;
         setSessionPendingState(true);
         setError(null);
@@ -836,16 +986,18 @@ export function AssistantProvider({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ token: turnstileToken }),
           });
-          const result: unknown = await response.json();
           if (!response.ok) {
-            const detail = result && typeof result === "object" && "error" in result && typeof result.error === "string"
-              ? result.error : "Verification could not be completed.";
-            setError(detail);
-            setTurnstileToken("");
-            setTurnstileReset((current) => current + 1);
-            return;
+            verificationFailed = true;
+            sessionAvailable = false;
+          } else {
+            sessionAvailable = true;
+            setSessionReady(true);
           }
-          setSessionReady(true);
+          setTurnstileToken("");
+          setTurnstileReset((current) => current + 1);
+        } catch {
+          verificationFailed = true;
+          sessionAvailable = false;
           setTurnstileToken("");
           setTurnstileReset((current) => current + 1);
         } finally {
@@ -859,12 +1011,16 @@ export function AssistantProvider({
       };
       const retrying = retryStateRef.current.get();
       await execute(retrying?.question === question && retrying.mode === mode ? retrying : snapshot,
-        !(retrying?.question === question && retrying.mode === mode), clearDraft);
-    } catch (error) {
-      if (requiresSession && !sessionReady) {
-        setTurnstileToken("");
-        setTurnstileReset((current) => current + 1);
+        !(retrying?.question === question && retrying.mode === mode),
+        verificationFailed ? false : clearDraft,
+        requiresSession && (!externalEligible || !sessionAvailable));
+      if (verificationFailed) {
+        retryStateRef.current.set(snapshot);
+        setRetrySnapshot(snapshot);
+        setDraft(question);
+        setError("Optional verification was unavailable. The request was answered locally without external inference.");
       }
+    } catch (error) {
       setError(error instanceof Error ? error.message : "The assistant request could not be prepared.");
     }
   }, [enabled, requiresSession, sessionReady, turnstileToken, mode, roleId, jobDescription, jobTitle, responseLanguage, turns, execute]);
@@ -872,13 +1028,17 @@ export function AssistantProvider({
   const retry = useCallback(() => {
     const snapshot = retryStateRef.current.get();
     if (!snapshot) return;
-    if (requiresSession && !sessionReady) {
+    if (requiresSession && !sessionReady && !turnstileToken) {
       setDraft(snapshot.question);
       setError("Verify your session, then send again to retry this request.");
       return;
     }
+    if (requiresSession && !sessionReady) {
+      void send(snapshot.question, true);
+      return;
+    }
     void execute(snapshot, false, true);
-  }, [execute, requiresSession, sessionReady, setDraft]);
+  }, [execute, requiresSession, sessionReady, turnstileToken, send, setDraft]);
 
   const value = useMemo<AssistantContextValue>(() => ({
     enabled,

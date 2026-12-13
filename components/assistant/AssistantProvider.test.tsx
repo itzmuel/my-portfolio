@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistantComposer, AssistantConversation, AssistantProvider } from "./AssistantProvider";
+import { AssistantWorkspace } from "./AssistantWorkspace";
 import type { RecruiterRoleOption } from "@/types/recruiter";
 import type { ReactNode } from "react";
 
@@ -28,7 +29,7 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
-function renderAssistant(requiresSession = false) {
+function renderAssistant(requiresSession = false, surface: "floating" | "workspace" = "floating") {
   return render(
     <AssistantProvider
       enabled
@@ -36,8 +37,9 @@ function renderAssistant(requiresSession = false) {
       turnstileSiteKey={requiresSession ? "test-site-key" : ""}
       roles={roles}
     >
-      <AssistantConversation />
-      <AssistantComposer />
+      {surface === "workspace"
+        ? <AssistantWorkspace />
+        : <><AssistantConversation /><AssistantComposer /></>}
     </AssistantProvider>,
   );
 }
@@ -79,6 +81,116 @@ describe("Dual Edge assistant interactions", () => {
       .toBe("Which technologies power FixMyCity?");
   });
 
+  it("preserves an explicitly selected response language", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue(jsonResponse({
+      answer: "FixMyCity utilise Flutter et Dart.",
+      citations: [],
+      actions: [],
+      responseMode: "local-retrieval",
+    }) as Response);
+    renderAssistant();
+
+    fireEvent.change(screen.getByLabelText("Response language"), { target: { value: "fr" } });
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Which technologies power FixMyCity?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    expect(await screen.findByText("FixMyCity utilise Flutter et Dart.")).toBeTruthy();
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).responseLanguage).toBe("fr");
+    expect(screen.getByRole("status").textContent).toContain("Réponse fondée");
+  });
+
+  it("keeps local portfolio questions available without verification when external inference is configured", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue(jsonResponse({
+      answer: "FixMyCity uses Flutter and Dart.",
+      citations: [],
+      actions: [],
+      responseMode: "local-retrieval",
+    }) as Response);
+    renderAssistant(true);
+
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Which technologies power FixMyCity?" },
+    });
+    expect(screen.queryByRole("button", { name: "Mock human verification" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    expect(await screen.findByText("FixMyCity uses Flutter and Dart.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/assistant/chat");
+    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
+      "x-assistant-local-only": "true",
+    });
+  });
+
+  it("runs local job analysis in the dedicated workspace without creating a session", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue(jsonResponse({
+      answer: "The local rule-based review analyzed one requirement.",
+      citations: [],
+      actions: [],
+      responseMode: "local-analysis",
+      jobAnalysis: {
+        summary: {
+          extractedRequirements: 1,
+          analyzedRequirements: 1,
+          omittedRequirements: 0,
+        },
+        requirements: [{
+          id: "requirement-1",
+          text: "Experience with Flutter.",
+          category: "Technical requirement",
+          status: "documented",
+          explanation: "The public portfolio documents Flutter.",
+          evidence: [],
+        }],
+      },
+    }) as Response);
+    renderAssistant(true, "workspace");
+
+    fireEvent.change(screen.getByLabelText("Explore"), { target: { value: "job-description" } });
+    fireEvent.change(screen.getByLabelText(/Job description/), {
+      target: { value: "Experience with Flutter." },
+    });
+    expect(screen.queryByRole("button", { name: "Mock human verification" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Analyze description" }));
+
+    expect(await screen.findByText("The local rule-based review analyzed one requirement.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/assistant/chat");
+    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
+      "x-assistant-local-only": "true",
+    });
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/assistant/session")).toBe(false);
+  });
+
+  it("keeps local résumé recommendations available without verification", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue(jsonResponse({
+      answer: "Public résumé options are available.",
+      citations: [],
+      actions: [],
+      responseMode: "local-retrieval",
+    }) as Response);
+    renderAssistant(true);
+
+    fireEvent.change(screen.getByLabelText("Explore"), { target: { value: "resume-recommendation" } });
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Recommend public résumé options." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    expect(await screen.findByText("Public résumé options are available.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
+      "x-assistant-local-only": "true",
+    });
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/assistant/session")).toBe(false);
+  });
+
   it("resets verification after session expiry and retries only after a manual action", async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock
@@ -87,6 +199,12 @@ describe("Dual Edge assistant interactions", () => {
         code: "session_expired",
         error: "The assistant verification session expired. Verify again, then retry your question.",
       }, 401) as Response)
+      .mockResolvedValueOnce(jsonResponse({
+        answer: "A local portfolio answer.",
+        citations: [],
+        actions: [],
+        responseMode: "local-fallback",
+      }) as Response)
       .mockResolvedValueOnce(jsonResponse({ ok: true }))
       .mockResolvedValueOnce(jsonResponse({
         answer: "The portfolio describes verified projects.",
@@ -96,19 +214,25 @@ describe("Dual Edge assistant interactions", () => {
       }) as Response);
     renderAssistant(true);
 
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Tell me about the portfolio." } });
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Summarize his public software engineering background." },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Mock human verification" }));
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/assistant/chat")).toHaveLength(1);
+    expect(await screen.findByText("A local portfolio answer.")).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/assistant/chat")).toHaveLength(2);
+    expect(fetchMock.mock.calls[2][1]?.headers).toMatchObject({
+      "x-assistant-local-only": "true",
+    });
+    expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value)
+      .toBe("Summarize his public software engineering background.");
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry previous question" }));
-    expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("Tell me about the portfolio.");
     fireEvent.click(screen.getByRole("button", { name: "Mock human verification" }));
-    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry previous question" }));
 
     expect(await screen.findByText("The portfolio describes verified projects.")).toBeTruthy();
-    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/assistant/chat")).toHaveLength(2);
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/assistant/chat")).toHaveLength(3);
     expect(fetchMock.mock.calls.filter(([url]) => url === "/api/assistant/session")).toHaveLength(2);
   });
 

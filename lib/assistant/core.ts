@@ -19,6 +19,7 @@ export const ASSISTANT_LIMITS = {
   responseCharacters: 4_000,
   citations: 5,
   actions: 12,
+  jobAnalysisRequirements: 20,
   requestBytes: 64_000,
   outputTokens: 1_500,
 } as const;
@@ -345,7 +346,13 @@ export function getAssistantOutputSchema(mode: AssistantMode = "conversation") {
         ...structuredOutputSchema.properties.actions,
         maxItems: ASSISTANT_LIMITS.actions,
       },
-      ...(mode === "job-description" ? { requirements: { type: "array", maxItems: 10, items: requirement } } : {}),
+      ...(mode === "job-description" ? {
+        requirements: {
+          type: "array",
+          maxItems: ASSISTANT_LIMITS.jobAnalysisRequirements,
+          items: requirement,
+        },
+      } : {}),
     },
   };
 }
@@ -502,7 +509,10 @@ export function parseAssistantProviderOutput(
 
   let jobAnalysis: AssistantReply["jobAnalysis"];
   if (request?.mode === "job-description") {
-    if (!Array.isArray(parsed.requirements) || parsed.requirements.length < 1 || parsed.requirements.length > 10) throw new Error("The assistant returned invalid job requirements.");
+    if (!Array.isArray(parsed.requirements) || parsed.requirements.length < 1 ||
+        parsed.requirements.length > ASSISTANT_LIMITS.jobAnalysisRequirements) {
+      throw new Error("The assistant returned invalid job requirements.");
+    }
     const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLocaleLowerCase();
     const description = normalize(request.jobDescription);
     const requirements = parsed.requirements.map((requirement: unknown, index: number): NonNullable<AssistantReply["jobAnalysis"]>["requirements"][number] => {
