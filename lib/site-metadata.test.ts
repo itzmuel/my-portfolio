@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { pageMetadata, productionOrigin } from "./site-metadata";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
+import { metadata as homeMetadata } from "@/app/page";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -9,6 +10,10 @@ afterEach(() => {
 });
 
 describe("production search metadata", () => {
+  it("uses the requested homepage title", () => {
+    expect(homeMetadata.title).toBe("Samuel Onyenwe | Software Developer & Marketing Strategist");
+  });
+
   it("uses only a configured HTTPS production origin", () => {
     expect(productionOrigin("production", "https://portfolio.example")).toBe("https://portfolio.example");
     expect(productionOrigin("preview", "https://portfolio.example")).toBeUndefined();
@@ -28,6 +33,20 @@ describe("production search metadata", () => {
     expect(robots().sitemap).toBeUndefined();
     expect(sitemap()).toEqual([]);
   });
+
+  it.each(["", "http://portfolio.example", "https://portfolio.example/path"])(
+    "fails closed when the production site URL is missing or invalid: %s",
+    (url) => {
+      vi.stubEnv("VERCEL_ENV", "production");
+      vi.stubEnv("SITE_URL", url);
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const metadata = pageMetadata({ title: "Test", description: "Test page", path: "/" });
+      expect(metadata.robots).toEqual({ index: false, follow: false });
+      expect(metadata.alternates).toBeUndefined();
+      expect(robots().sitemap).toBeUndefined();
+      expect(sitemap()).toEqual([]);
+    },
+  );
 
   it("uses canonical paths, branded social images and a public-only sitemap in production", () => {
     vi.stubEnv("VERCEL_ENV", "production");

@@ -22,3 +22,22 @@ site-wide assistant JavaScript remain candidates for further profiling; no
 unmeasured optimization or external tracking service was added. In particular,
 deferring the assistant provider requires regression testing shared state and
 all assistant entry points before implementation.
+
+## Phase 11.10 local remeasurement
+
+Three sequential Lighthouse 13.8.0 mobile-simulation runs per route were
+performed against the final local production build with external inference
+and Ollama disabled. The build intentionally had no production `SITE_URL`,
+so it emitted noindex. Medians:
+
+| Route | Performance | Accessibility | Best practices | SEO | LCP seconds | CLS |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/` | 100 | 100 | 100 | 66 | 1.57 | 0 |
+| `/developer` | 100 | 100 | 100 | 66 | 0.94 | 0 |
+| `/recruiter` | 100 | 100 | 100 | 66 | 0.93 | 0 |
+
+The SEO score is lower because this deliberately unconfigured local build is
+not indexable; it is not a measurement of a correctly configured public
+deployment. Production SEO and real-user INP remain unmeasured. These are
+laboratory results, not evidence of accessibility conformance or field
+performance. No assistant deferral or animation redesign was made for scores.

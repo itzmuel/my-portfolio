@@ -1,5 +1,57 @@
 # Phase 11 QA and remaining gates
 
+## Phase 11.10 validation
+
+The following checks used the local final build with external inference and
+Ollama disabled. No real inference request was made.
+
+| Check | Result |
+| --- | --- |
+| `npm ci` | Passed; 471 packages installed, zero audit findings. The transitive `whatwg-encoding` deprecation warning remains. |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Passed. |
+| `npm test` | Passed: 102 Node tests and 53 Vitest tests. |
+| `npm run test:assistant:redis` | Passed 17/17 against isolated loopback Redis in WSL. |
+| `npm run evaluate:assistant` | Passed 13/13, local-only. |
+| `npm audit`, `npm audit --omit=dev` | Passed, zero reported vulnerabilities. |
+| Local SEO and navigation | Exact homepage title, noindex without a production origin, six PNG social routes, custom 404, and 17 unique internal URL responses checked. Production/preview metadata and external sharing previews remain unverified. |
+| Recruiter and PDF | All ten PDF endpoints returned the expected attachment filenames; role titles and owner name were extracted from every PDF and invalid role returned 404. All ten recruiter selections exposed role-specific preview, download and contact links. One mobile-developer preview and contact flow was exercised. PDF visual clipping, selectable text in readers, every complete journey and independent factual review remain outstanding. |
+| Browser | Chromium smoke-checked 12 pages plus 404 at 320px with no document overflow, mobile contact actions, keyboard skip/menu/assistant focus restoration and reduced-motion rendering. Firefox rendered the homepage in a headless screenshot; Firefox interactions, WebKit, screen readers and browser zoom remain untested. |
+| Security | HSTS appeared on the Vercel authentication redirect, not on a verified portfolio response. CSP compatibility is inventoried but not enforced or browser-tested. |
+| Performance | Three local Lighthouse runs per sampled route; see [performance](phase-11-performance.md). Production and field measurements remain outstanding. |
+
+### Origin discrepancy
+
+For `next start --hostname 127.0.0.1 --port 38924`, requests sent to either
+`localhost` or `127.0.0.1` returned 200 with a `localhost` Origin and 403 with
+a numeric-loopback Origin. An unrelated HTTPS Origin returned 403. The Next.js
+request adapter constructs the route request URL from server request metadata
+rather than simply using the browser's URL; in this local configuration the
+observed origin comparison behaves as if that URL is `localhost`. Direct
+handler tests accept matching `localhost` and numeric-loopback URLs and reject
+a mismatched origin and spoofed forwarded host. No forwarded host is newly
+trusted and no origin check was relaxed. This local mismatch remains unresolved
+for numeric-loopback visitors and must not be extrapolated to Vercel.
+
+The owner-supplied Vercel URL returned a login redirect; both same-origin and
+cross-origin local-only POST probes received hosting-layer 401 responses.
+Consequently deployed application origin enforcement, actual canonical URLs,
+sitemap and social previews cannot yet be verified.
+
+### Privacy-canary scope
+
+Isolated route tests used mocked provider and Redis boundaries with unique
+message, history, recruiter, email, phone and injection canaries, including
+concurrent requests. Provider payloads, mocked Redis calls, response cache
+headers and captured error logs were checked; job descriptions stayed on the
+local path. React tests checked intercepted fetch URLs, history writes and
+browser storage writes with synthetic canaries. Missing credentials, an
+unapproved model, disabled emergency switch, quota denial, Redis failure,
+provider 429, timeout and malformed response produced deterministic local
+behavior. An invalid configured session instead returns 401 so the UI can
+request renewed verification. These tests do not establish hosting telemetry,
+all browser APIs, actual Redis persistence, third-party retention or shared
+cache behavior; the full independent privacy review remains an activation gate.
+
 ## Subphase status
 
 | Phase | Status |

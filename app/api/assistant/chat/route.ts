@@ -255,7 +255,7 @@ async function tryProductionGroq(
         console.error("Dual Edge token accounting is unavailable.");
       }
     }
-    console.error("Dual Edge Groq request failed.", error instanceof Error ? error.name : "UnknownError");
+    console.error("Dual Edge Groq request failed.");
     return null;
   } finally {
     if (circuitPermit && !providerInvoked && productionRedis) {
@@ -303,10 +303,10 @@ async function tryDevelopmentOllama(
     if (usage.value) budget.settle(usage.value.inputTokens, usage.value.outputTokens);
     else budget.retain();
     return reply;
-  } catch (error) {
+  } catch {
     if (usage.value) budget.settle(usage.value.inputTokens, usage.value.outputTokens);
     else budget.retain();
-    console.error("Dual Edge local model request failed.", error instanceof Error ? error.name : "UnknownError");
+    console.error("Dual Edge local model request failed.");
     return null;
   }
 }
@@ -355,8 +355,8 @@ export async function POST(request: Request) {
   try {
     const prepared = prepareLocalAssistantRequest(parsed, assistantKnowledge, getEligibleStaticResumeVariants);
     local = generateLocalAssistantReply(prepared, assistantKnowledge);
-  } catch (error) {
-    console.error("Dual Edge local portfolio response failed.", error instanceof Error ? error.name : "UnknownError");
+  } catch {
+    console.error("Dual Edge local portfolio response failed.");
     return jsonResponse({ error: "The public portfolio information is temporarily unavailable." }, 503);
   }
 

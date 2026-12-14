@@ -21,3 +21,20 @@ conformance; keyboard, screen-reader, zoom, focus management, touch-target,
 cross-browser and all-page contrast review remain required before claiming
 conformance. Check the floating launcher for overlap at narrow widths and
 high zoom.
+
+## Phase 11.10 checks
+
+Chromium at 320px showed no horizontal document overflow on the 12 public
+routes or the custom 404. Keyboard smoke checks covered the homepage skip link
+and focus return after Escape from the mobile menu and assistant. The homepage
+remained usable with reduced motion emulated. On the mobile contact page,
+email and copy controls did not overlap the floating launcher when scrolled
+into view; all five enquiry subjects and copy feedback were checked using a
+mock clipboard. Native clipboard permissions could not be granted by the
+browser harness.
+
+Firefox produced a visually inspected headless homepage screenshot at
+1280x800. This is a rendering smoke test, not Firefox interaction coverage.
+WebKit, screen readers, actual browser zoom, all-page contrast and complete
+keyboard journeys remain untested. The three Lighthouse accessibility medians
+were 100, but these results do not establish WCAG conformance.

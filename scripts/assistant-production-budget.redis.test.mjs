@@ -44,6 +44,14 @@ beforeEach(async () => {
   await client.command("SET", key("assistant:emergency"), "enabled");
 });
 
+test("a missing emergency switch rejects provider reservations", async () => {
+  await client.command("DEL", key("assistant:emergency"));
+  await seedSession("missing-switch-client", "missing-switch-session");
+  const result = await reserve("missing-switch-client", "missing-switch-session");
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "disabled");
+});
+
 test("parallel Lua reservations enforce global and per-session concurrency", async () => {
   const contenders = await Promise.all(Array.from({ length: 10 }, async (_, index) => {
     const identity = `client-${index}`;

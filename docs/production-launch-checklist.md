@@ -8,12 +8,29 @@ been verified.
 - Confirm the final public domain and ownership. Set `SITE_URL` to that HTTPS
   origin in Vercel production only, rebuild, and verify canonical URLs, robots,
   sitemap and social images on the actual domain. Keep preview builds noindex.
+  In Vercel Project Settings > Environment Variables, select the Production
+  environment for `SITE_URL`; use the bare HTTPS origin with no credentials,
+  path, query, fragment or non-default port. Save and redeploy the production
+  build. Do not copy a preview URL into this setting. An absent or invalid
+  value deliberately leaves pages noindex and the sitemap empty. Confirm that
+  the domain in Vercel Project Settings > Domains is the owner's actual domain
+  before configuring it.
+- The owner supplied `https://my-portfolio-itzmuels-projects.vercel.app/` for
+  verification. An unauthenticated request returned a Vercel SSO redirect,
+  not the portfolio; local-only assistant POST probes returned 401 at the
+  hosting layer for both same-origin and cross-origin requests. Confirm the
+  intended public domain and deployment protection settings, then recheck the
+  application itself. Do not treat those 401 responses as proof of the
+  application's origin validation.
 - Confirm Vercel free-plan eligibility and usage limits, and that no automatic
   paid upgrade or overage can occur.
 - Keep external AI disabled until every prerequisite in
   [AI budget controls](ai-budget-controls.md) is verified. The deterministic
   local assistant does not require external AI credentials. Production rejects
-  Ollama. Do not increase existing usage ceilings.
+  Ollama. In Vercel leave `AI_EXTERNAL_ENABLED=false`,
+  `ASSISTANT_PRODUCTION_ENABLED=false`, and `OLLAMA_ENABLED=false`; leave
+  `AI_LOCAL_ENABLED` unset or set it to `true` for the deterministic assistant.
+  Do not increase existing usage ceilings.
 - Keep production and preview credentials, allowed origins and Redis
   namespaces separate. Only the Turnstile site key is public; its secret and
   all provider, Redis and session credentials must remain server-side.

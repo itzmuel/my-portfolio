@@ -25,3 +25,26 @@ the time of this review. An audit is not proof of security; repeat it before
 release and after dependency changes. Full concurrent canary testing across
 provider requests, logs, Redis, browser storage, URLs and caches is still a
 launch gate, not established by the ordinary unit tests.
+
+## Phase 11.10 CSP compatibility assessment
+
+The application currently sends no CSP. Next.js emits inline scripts and the
+structured-data components emit inline JSON-LD; animations and component
+styles may use inline styles. `next/font` serves bundled fonts from the site.
+The image configuration permits `uxmagic.blob.core.windows.net` and
+`images.unsplash.com`, and optional Turnstile loads a script from
+`challenges.cloudflare.com` and may require additional frame and connection
+permissions. Server-side Groq and Redis requests do not justify opening those
+hosts to browser connections.
+
+Do not enforce a policy based on this inventory alone. First test an
+environment-specific `Content-Security-Policy-Report-Only` policy against
+every production-like route and optional Turnstile flow in supported browsers,
+including nonce or hash handling for Next.js and JSON-LD, Framer Motion,
+fonts, images and client navigation. Review violation reports for private URL
+or query-string data before configuring any report destination; no reporting
+service is configured here. Only enforce after violations are understood and
+the policy and privacy implications are reviewed. Actual hosting headers and
+HSTS on an application response remain unverified: the owner-supplied Vercel
+URL returned an authentication redirect. That redirect did include HSTS, but
+it is not evidence of the application's final hosting response.

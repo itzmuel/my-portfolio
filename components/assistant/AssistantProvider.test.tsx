@@ -52,6 +52,7 @@ describe("Dual Edge assistant interactions", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("shares local responses between the composer and conversation without a session", async () => {
@@ -79,6 +80,54 @@ describe("Dual Edge assistant interactions", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).messages.at(-1).content)
       .toBe("Which technologies power FixMyCity?");
+  });
+
+  it("does not persist private conversation or job-description canaries in browser storage or URLs", async () => {
+    const canaries = [
+      "CANARY_VISITOR_MESSAGE_291",
+      "CANARY_RECRUITER_JOB_813",
+      "canary-contact-493@example.test",
+      "+1-202-555-0118",
+    ];
+    const storageWrite = vi.spyOn(Storage.prototype, "setItem");
+    const pushState = vi.spyOn(window.history, "pushState");
+    const replaceState = vi.spyOn(window.history, "replaceState");
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockImplementation(async () => jsonResponse({
+      answer: "A local response based on public portfolio evidence.",
+      citations: [],
+      actions: [],
+      responseMode: "local-retrieval",
+    }) as Response);
+
+    renderAssistant();
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: `${canaries[0]} ${canaries[2]} ${canaries[3]}` },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByText("A local response based on public portfolio evidence.")).toBeTruthy();
+    cleanup();
+
+    renderAssistant(false, "workspace");
+    fireEvent.change(screen.getByLabelText("Explore"), { target: { value: "job-description" } });
+    fireEvent.change(screen.getByLabelText(/Job description/), { target: { value: canaries[1] } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze description" }));
+    expect(await screen.findByText("A local response based on public portfolio evidence.")).toBeTruthy();
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/assistant/chat",
+      "/api/assistant/chat",
+    ]);
+    const observed = JSON.stringify({
+      storage: storageWrite.mock.calls,
+      navigation: [...pushState.mock.calls, ...replaceState.mock.calls],
+      urls: fetchMock.mock.calls.map(([url]) => String(url)),
+      location: window.location.href,
+    });
+    for (const canary of canaries) expect(observed).not.toContain(canary);
+    storageWrite.mockRestore();
+    pushState.mockRestore();
+    replaceState.mockRestore();
   });
 
   it("preserves an explicitly selected response language", async () => {

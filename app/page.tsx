@@ -9,7 +9,7 @@ import { portfolioProfile } from "@/data/profile";
 import { pageMetadata } from "@/lib/site-metadata";
 
 export const metadata = pageMetadata({
-  title: `${portfolioProfile.name} | Portfolio`,
+  title: `${portfolioProfile.name} | ${portfolioProfile.role}`,
   description:
     "Interactive portfolio for Samuel Onyenwe spanning software development and marketing strategy.",
   path: "/",
