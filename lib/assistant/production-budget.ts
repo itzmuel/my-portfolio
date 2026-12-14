@@ -280,10 +280,14 @@ elseif openUntil > 0 or redis.call('EXISTS', KEYS[2]) == 1 then
   return 0
 end
 if not redis.call('SET', KEYS[4], 'success', 'NX', 'EX', 86400) then return 0 end
-generation = redis.call('INCR', KEYS[3])
-redis.call('HSET', KEYS[1], 'openUntil', 0, 'generation', generation, 'failures', 0)
+if probe then
+  generation = redis.call('INCR', KEYS[3])
+  redis.call('HSET', KEYS[1], 'openUntil', 0, 'generation', generation, 'failures', 0)
+  redis.call('DEL', KEYS[2])
+else
+  redis.call('HSET', KEYS[1], 'failures', 0)
+end
 redis.call('EXPIRE', KEYS[1], 86400)
-if probe then redis.call('DEL', KEYS[2]) end
 return 1
 `;
 

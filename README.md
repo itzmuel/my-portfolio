@@ -105,17 +105,21 @@ Redis stores only contact token digests, idempotency records, client-scoped keye
 
 `npm run evaluate:assistant` runs the deterministic local regression scenarios against a loopback development server. It sends `X-Assistant-Local-Only: true`, requires no provider key, evaluation secret, paid API request or checkpoint. Use `-- --scenario="job analysis"` to select one scenario. The automated test suite uses mocked providers; `npm run test:assistant:redis` starts a temporary isolated Redis with persistence disabled and executes the actual Lua scripts. It exits nonzero and states tests were not run if `redis-server` is unavailable.
 
-## Outstanding owner review and backlog
+## Release readiness
 
-- Phase 7 corrections and Phase 8 factual-grounding evaluations remain in the project backlog.
-- The code and regression tests now explicitly reject municipal deployment claims, retain campaign attribution, distinguish cumulative footfall from unique visitors, preserve certification negation, flag contradictory job requirements and validate evidence objects.
-- The expanded loopback local evaluation covers 13 factual-grounding and multilingual scenarios. It passed in the latest validation, but an owner must still review every published evidence source; automated checks do not certify its accuracy.
-- Mocked React interaction tests cover local retries, verification failures, session expiry, and both assistant surfaces. Broader browser-level end-to-end coverage remains outstanding, and all production integration checks must pass before provider activation.
-- A response cache remains intentionally deferred. The shared Redis provider circuit breaker has isolated real-Redis regression tests, which must pass before activation.
-- The project does not configure an application analytics or performance-monitoring SDK. Hosting-platform telemetry and retention settings have not been independently reviewed; no private assistant content should be added to analytics or error monitoring.
-- Résumé PDFs do not support full Unicode font rendering: text is normalized to ASCII and unsupported code points are written as `[U+XXXX]`. This remains an outstanding compatibility limitation.
+- Production activation remains blocked on owner verification of Groq's free-plan quotas, no-billing behavior, privacy settings and approved model; the manual activation checklist remains authoritative.
+- The shared Redis provider circuit breaker has isolated real-Redis regression tests. Those tests must pass before activation; mocked providers and unit tests do not replace them.
+- Owner review of every published evidence source remains required. Automated evaluation does not certify the accuracy of portfolio content.
 - The current full and production dependency audits report no advisories. Re-run both after dependency changes and do not activate while any production-exploitable advisory remains unmitigated.
-- Groq account/free-plan/privacy/model verification is outstanding; production external inference remains disabled.
+- Production external inference remains disabled by default. Local-only use requires no AI provider credentials.
+
+## Previous-phase backlog
+
+- Phase 7 corrections and Phase 8 factual-grounding evaluations remain in the project backlog. The current code and local evaluation cover municipal deployment claims, campaign attribution, cumulative-versus-unique footfall, certification negation, contradictory requirements and evidence validation, but do not close those prior-phase review items.
+- Résumé PDFs do not support full Unicode font rendering: text is normalized to ASCII and unsupported code points are written as `[U+XXXX]`.
+- No application analytics or performance-monitoring SDK is configured. Hosting-platform telemetry and retention settings have not been independently reviewed; do not add private assistant content to analytics or error monitoring.
+- Mocked React interaction tests cover local retries, verification failures, session expiry, and both assistant surfaces. Broader browser-level end-to-end coverage remains outstanding.
+- A response cache remains intentionally deferred.
 
 ## Résumé rendering note
 

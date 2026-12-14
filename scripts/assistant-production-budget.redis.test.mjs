@@ -292,6 +292,49 @@ test("the shared provider circuit opens after repeated failures and allows one h
   assert.equal((await acquireAssistantProviderPermit(redis, config)).allowed, true);
 });
 
+test("closed-circuit success preserves concurrent permits so a 429 still opens the circuit", async () => {
+  const permits = await Promise.all([
+    acquireAssistantProviderPermit(redis, config),
+    acquireAssistantProviderPermit(redis, config),
+    acquireAssistantProviderPermit(redis, config),
+  ]);
+  assert.ok(permits.every((result) => result.allowed));
+  if (!permits.every((result) => result.allowed)) return;
+
+  const [success, rateLimited, stale] = permits.map((result) => result.permit);
+  assert.equal(success.probe, false);
+  assert.equal(rateLimited.probe, false);
+  assert.equal(stale.probe, false);
+  assert.equal(success.generation, rateLimited.generation);
+  assert.equal(success.generation, stale.generation);
+
+  const generationKey = key("assistant:circuit:groq:generation");
+  assert.equal(Number(await client.command("GET", generationKey)), success.generation);
+  assert.equal(await recordAssistantProviderSuccess(redis, config, success), true);
+  assert.equal(await recordAssistantProviderSuccess(redis, config, success), false);
+  assert.equal(Number(await client.command("GET", generationKey)), success.generation);
+
+  assert.equal(await recordAssistantProviderFailure(redis, config, rateLimited, {
+    category: "rate_limited",
+    retryAfterSeconds: 120,
+  }), true);
+  assert.equal(await recordAssistantProviderFailure(redis, config, rateLimited, {
+    category: "rate_limited",
+    retryAfterSeconds: 120,
+  }), false);
+
+  const blocked = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(blocked.allowed, false);
+  if (!blocked.allowed) assert.ok(blocked.retryAfter >= 119 && blocked.retryAfter <= 120);
+  assert.ok(Number(await client.command("GET", generationKey)) > success.generation);
+
+  assert.equal(await recordAssistantProviderSuccess(redis, config, stale), false);
+  assert.equal(await recordAssistantProviderFailure(redis, config, stale, {
+    category: "authentication",
+  }), false);
+  assert.equal((await acquireAssistantProviderPermit(redis, config)).allowed, false);
+});
+
 test("delayed circuit reports cannot mutate later generations after successful recovery", async () => {
   const delayedSuccess = await acquireAssistantProviderPermit(redis, config);
   const delayedFailure = await acquireAssistantProviderPermit(redis, config);
