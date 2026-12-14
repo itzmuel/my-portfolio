@@ -1,5 +1,12 @@
 export const CONTACT_TYPES = ["employment", "freelance", "collaboration", "networking", "general"] as const;
 export type ContactType = (typeof CONTACT_TYPES)[number];
+export const CONTACT_TYPE_LABELS: Record<ContactType, string> = {
+  employment: "Employment opportunities",
+  freelance: "Freelance opportunities",
+  collaboration: "Project collaboration",
+  networking: "Professional networking",
+  general: "General enquiries",
+};
 
 export interface ContactSubmission {
   name: string;

@@ -3,10 +3,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
-import { validateContactSubmission, type ContactField } from "@/lib/contact/schema";
+import { CONTACT_TYPE_LABELS, validateContactSubmission, type ContactField } from "@/lib/contact/schema";
 import type { RecruiterRoleOption } from "@/types/recruiter";
-
-const labels = { employment: "Employment opportunities", freelance: "Freelance opportunities", collaboration: "Project collaboration", networking: "Professional networking", general: "General enquiries" };
 
 export function ContactForm({ siteKey, enabled, roles, initialType, initialRole }: {
   siteKey: string; enabled: boolean; roles: readonly RecruiterRoleOption[]; initialType: string; initialRole: string;
@@ -27,7 +25,7 @@ export function ContactForm({ siteKey, enabled, roles, initialType, initialRole 
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending || uncertain) return;
+    if (!enabled || pending || uncertain) return;
     if (!id.current) id.current = crypto.randomUUID();
     const parsed = validateContactSubmission({ ...fields, token, submissionId: id.current }, (role) => roles.some((item) => item.id === role));
     if (!parsed.valid) { setErrors(parsed.errors); setStatus("Please check the highlighted fields."); return; }
@@ -59,7 +57,7 @@ export function ContactForm({ siteKey, enabled, roles, initialType, initialRole 
       <input className={style} value={fields[field]} onChange={(e) => update(field, e.target.value)} type={field === "email" ? "email" : "text"} maxLength={{ name: 100, email: 254, company: 120, opportunity: 150 }[field]} aria-invalid={Boolean(errors[field])} aria-describedby={errors[field] ? `${field}-error` : undefined} />
       {errors[field] && <span id={`${field}-error`} className="text-rose-300">{errors[field]}</span>}
     </label>)}
-    <label className="block text-sm text-slate-200">Enquiry type<select className={style} value={fields.type} onChange={(e) => update("type", e.target.value)}>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+    <label className="block text-sm text-slate-200">Enquiry type<select className={style} value={fields.type} onChange={(e) => update("type", e.target.value)}>{Object.entries(CONTACT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
     <label className="block text-sm text-slate-200">Relevant role (optional)<select className={style} value={fields.role} onChange={(e) => update("role", e.target.value)}><option value="">None</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.title}</option>)}</select></label>
     <label className="block text-sm text-slate-200">Message<textarea className={style} rows={7} maxLength={3000} value={fields.message} onChange={(e) => update("message", e.target.value)} aria-invalid={Boolean(errors.message)} aria-describedby={errors.message ? "message-error" : undefined} />{errors.message && <span id="message-error" className="text-rose-300">{errors.message}</span>}</label>
     <p className="text-sm text-slate-400">{enabled ? "Your details are sent for email delivery and verification. Do not include confidential information." : "This form is unavailable. Please use the email link instead."} <Link className="underline" href="/privacy">Privacy information</Link>.</p>

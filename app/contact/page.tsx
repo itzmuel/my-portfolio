@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ContactForm } from "@/components/contact/ContactForm";
+import { ContactPanel } from "@/components/contact/ContactPanel";
 import { RecruiterNavigation } from "@/components/recruiter/RecruiterNavigation";
 import { SiteFooter } from "@/components/site-footer";
 import { portfolioProfile } from "@/data/profile";
@@ -13,7 +13,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
   const query = await searchParams;
   const roles = resolveRecruiterRoleOptions();
   const type = CONTACT_TYPES.find((value) => value === query.type) ?? "general";
-  const role = roles.find((item) => item.id === query.role)?.id ?? "";
+  const role = roles.find((item) => item.id === query.role);
   return <>
     <RecruiterNavigation />
     <main id="main-content" className="site-container min-h-screen py-16 text-white">
@@ -28,7 +28,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
             <p>{portfolioProfile.publicLocation.displayLabel}</p>
           </div>
         </section>
-        <ContactForm enabled={false} siteKey="" roles={roles} initialType={type} initialRole={role} />
+        <ContactPanel email={portfolioProfile.email} initialType={type} roleTitle={role?.title} />
       </div>
       <SiteFooter label="Contact" tone="developer" links={[{ label: "Home", href: "/" }, { label: "Recruiter", href: "/recruiter" }]} />
     </main>

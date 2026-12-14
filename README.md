@@ -97,7 +97,7 @@ Do not set the switch or enable provider flags until the owner completes the [ma
 
 ## Contact configuration
 
-Online contact form submission is unavailable because no delivery provider is configured. The form and its Redis, verification and idempotency infrastructure are retained for future use; the contact API fails closed even if `CONTACT_ENABLED=true`. Visitors can use the direct email links instead.
+The contact page opens a pre-addressed email with a subject based on the selected enquiry type and any supported recruiter role. Visitors can also copy the address. Online contact form submission is unavailable because no delivery provider is configured. The form and its Redis, verification and idempotency infrastructure are retained for future use; the contact API fails closed even if `CONTACT_ENABLED=true`.
 
 Redis stores only contact token digests, idempotency records, client-scoped keyed content digests and bounded counters; it does not store raw addresses or contact messages. Review provider retention and operational requirements before activation.
 
