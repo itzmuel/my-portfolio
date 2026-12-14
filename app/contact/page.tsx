@@ -4,7 +4,6 @@ import { RecruiterNavigation } from "@/components/recruiter/RecruiterNavigation"
 import { SiteFooter } from "@/components/site-footer";
 import { portfolioProfile } from "@/data/profile";
 import { CONTACT_TYPES } from "@/lib/contact/schema";
-import { getContactConfig } from "@/lib/integrations/config";
 import { resolveRecruiterRoleOptions } from "@/lib/recruiter-profile";
 
 export const metadata: Metadata = { title: "Contact | Samuel Onyenwe" };
@@ -15,7 +14,6 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
   const roles = resolveRecruiterRoleOptions();
   const type = CONTACT_TYPES.find((value) => value === query.type) ?? "general";
   const role = roles.find((item) => item.id === query.role)?.id ?? "";
-  const enabled = getContactConfig() !== null;
   return <>
     <RecruiterNavigation />
     <main id="main-content" className="site-container min-h-screen py-16 text-white">
@@ -30,7 +28,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
             <p>{portfolioProfile.publicLocation.displayLabel}</p>
           </div>
         </section>
-        <ContactForm enabled={enabled} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""} roles={roles} initialType={type} initialRole={role} />
+        <ContactForm enabled={false} siteKey="" roles={roles} initialType={type} initialRole={role} />
       </div>
       <SiteFooter label="Contact" tone="developer" links={[{ label: "Home", href: "/" }, { label: "Recruiter", href: "/recruiter" }]} />
     </main>

@@ -1,6 +1,5 @@
 import "server-only";
 import { createHmac } from "node:crypto";
-import { Resend } from "resend";
 import { contactRedis, redisKey } from "@/lib/integrations/redis";
 import type { ContactConfig } from "@/lib/integrations/config";
 import { verifyTurnstile } from "@/lib/security/turnstile";
@@ -52,9 +51,12 @@ end
 return 0
 `;
 
-export function createContactDependencies(config: ContactConfig, identity: string): ContactServiceDependencies {
+export function createContactDependencies(
+  config: ContactConfig,
+  identity: string,
+  send: ContactServiceDependencies["send"],
+): ContactServiceDependencies {
   const redis = contactRedis(config);
-  const resend = new Resend(config.resendKey);
   const key = (suffix: string) => redisKey(config, suffix);
   const digest = (submission: Parameters<ContactServiceDependencies["reserve"]>[0]) => {
     const { name, email, type, message, company, opportunity, role } = submission;
@@ -91,27 +93,7 @@ export function createContactDependencies(config: ContactConfig, identity: strin
       if (result === "reserved" || result === "accepted" || result === "conflict" || result === "pending" || result === "failed" || result === "limited") return result;
       throw new Error("Unexpected reservation result");
     },
-    send: async (submission, html, text) => {
-      const send = resend.emails.send({
-        from: config.from, to: [config.to], replyTo: submission.email,
-        subject: `[Portfolio enquiry] ${submission.type}`, html, text,
-      }, { idempotencyKey: `portfolio/${submission.submissionId}` });
-      let timeout: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const result = await Promise.race([
-          send,
-          new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error("Timed out")), 8_000); }),
-        ]);
-        if (result.error) {
-          return result.error.statusCode === 400 || result.error.statusCode === 422 ? "failed" : "uncertain";
-        }
-        return typeof result.data?.id === "string" && result.data.id.trim() ? "accepted" : "uncertain";
-      } catch {
-        return "uncertain";
-      } finally {
-        if (timeout) clearTimeout(timeout);
-      }
-    },
+    send,
     markResult: async (submission, outcome) => {
       const result: unknown = await redis.eval(finalizeScript, [key(`contact:submission:${submission.submissionId}`), key(`contact:payload:${digest(submission)}`)], [digest(submission), outcome, submission.submissionId]);
       if (Number(result) !== 1) throw new Error("Could not finalize submission");

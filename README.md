@@ -12,7 +12,7 @@ A portfolio site presenting software development projects, recruiter resources a
 - `lib/assistant/knowledge.ts` creates a server-only projection from approved public sources. `lib/assistant/privacy.ts` reconstructs the only request shape permitted for external inference.
 - `app/api/assistant/chat/route.ts` runs local responses first, keeps job-description analysis local, and only considers Groq after all explicit production gates pass.
 - `lib/assistant/production-budget.ts` holds the atomic Redis Lua request, byte, token and concurrency reservations. `app/api/assistant/session/route.ts` creates the Turnstile-verified 30-minute session.
-- Contact delivery uses its own Redis controls and Resend integration; it is independent of assistant inference.
+- The contact form's Redis controls are retained independently of assistant inference, but online submission is unavailable; visitors can use direct email.
 
 ## Requirements and commands
 
@@ -97,7 +97,7 @@ Do not set the switch or enable provider flags until the owner completes the [ma
 
 ## Contact configuration
 
-Contact delivery is separately disabled unless `CONTACT_ENABLED=true` and all controls are configured. It requires its own owner-approved Upstash namespace, Turnstile keys/hostnames/origins, random identity and submission-digest secrets, and Resend API key, verified sender and fixed recipient. Keep credentials only in the hosting provider's secret manager; never put them in the browser or commit them. Configure distinct development, preview and production credentials/namespaces. Provider acceptance does not guarantee inbox delivery, and uncertain submissions are not automatically resent.
+Online contact form submission is unavailable because no delivery provider is configured. The form and its Redis, verification and idempotency infrastructure are retained for future use; the contact API fails closed even if `CONTACT_ENABLED=true`. Visitors can use the direct email links instead.
 
 Redis stores only contact token digests, idempotency records, client-scoped keyed content digests and bounded counters; it does not store raw addresses or contact messages. Review provider retention and operational requirements before activation.
 
