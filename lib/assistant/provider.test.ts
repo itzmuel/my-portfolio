@@ -49,6 +49,9 @@ describe("production provider allowlist", () => {
   });
 
   it("sends one bounded request to the fixed Groq endpoint and records usage", async () => {
+    const groqModel = "openai/gpt-oss-20b";
+    vi.stubEnv("AI_ALLOWED_MODELS", groqModel);
+    vi.stubEnv("GROQ_MODEL", groqModel);
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       choices: [{ message: { content: '{"answer":"Verified public response.","citations":[],"actions":[]}' } }],
       usage: { prompt_tokens: 40, completion_tokens: 18, completion_tokens_details: { reasoning_tokens: 22 } },
@@ -59,6 +62,7 @@ describe("production provider allowlist", () => {
 
     const result = await groqAssistantProvider.generate({
       ...providerInput(),
+      model: groqModel,
       onUsage,
       onTerminalOutcome,
     });
@@ -67,7 +71,7 @@ describe("production provider allowlist", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe("https://api.groq.com/openai/v1/chat/completions");
     const payload = JSON.parse(String(fetchMock.mock.calls[0][1].body));
-    expect(payload.model).toBe(model);
+    expect(payload.model).toBe(groqModel);
     expect(payload.max_tokens).toBe(120);
     expect(payload.stream).toBe(false);
     expect(payload.messages).toEqual([
@@ -77,7 +81,7 @@ describe("production provider allowlist", () => {
     expect(onUsage).toHaveBeenCalledWith(40, 22);
     expect(onTerminalOutcome).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][1].redirect).toBe("error");
-    const estimated = estimateProviderInput("groq", model, providerInput().instructions,
+    const estimated = estimateProviderInput("groq", groqModel, providerInput().instructions,
       providerInput().input, 120);
     expect(estimated.inputBytes).toBe(new TextEncoder().encode(JSON.stringify(payload)).length);
     expect(estimated.inputTokens).toBe(estimated.inputBytes + 256);

@@ -2,7 +2,7 @@
 
 ## Status and activation
 
-Production generative inference is intentionally disabled. No Groq account, free-plan eligibility, privacy configuration or model has been verified. Keep `AI_EXTERNAL_ENABLED=false`, the verification/approval flags false, and provider credentials/model unset until owner review is complete. `ASSISTANT_ENABLED` and `ASSISTANT_PRODUCTION_ENABLED` must also both be explicitly enabled; none of these switches alone activates inference.
+Production generative inference is intentionally disabled by repository defaults. Account eligibility, privacy configuration, model approval and deployment-specific settings require separate owner verification. Keep `AI_EXTERNAL_ENABLED=false` and the verification/approval flags false until the activation checklist is complete; credentials and model settings alone do not enable inference. `ASSISTANT_ENABLED` and `ASSISTANT_PRODUCTION_ENABLED` must also both be explicitly enabled; none of these switches alone activates inference.
 
 The production config additionally requires Groq as the primary provider, a one-attempt local fallback policy, an exact model match in `GROQ_MODEL` and `AI_ALLOWED_MODELS`, an API key, Upstash Redis, Turnstile, HTTPS origins, allowed hostnames and 32-character-or-longer `ASSISTANT_SESSION_SECRET` and `REQUEST_IDENTITY_SECRET`. Ollama and other configured external providers are rejected in production. Keep all secrets in the hosting provider's secret manager.
 

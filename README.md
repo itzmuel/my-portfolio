@@ -49,7 +49,7 @@ Ollama is optional and is never needed by production. Install and run Ollama loc
 
 ### Groq production inference: unverified and disabled
 
-No Groq account, free-plan terms, retention/privacy settings or model has been verified for this deployment. `AI_EXTERNAL_ENABLED=false`, the approval flags are false, provider credentials/model are blank, and production inference must stay off. Do not treat "free tier" as verified zero-cost service.
+Repository defaults keep `AI_EXTERNAL_ENABLED=false`, the approval flags false, and provider credentials/model blank. Deployment-specific settings and account verification must be checked separately; production inference must stay off until the activation checklist is complete. Do not treat "free tier" as verified zero-cost service.
 
 Before any activation, the owner must:
 

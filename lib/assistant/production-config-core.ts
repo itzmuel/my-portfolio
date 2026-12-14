@@ -46,7 +46,7 @@ export function getAssistantProductionConfig(env: NodeJS.ProcessEnv = process.en
       !turnstileSecret || !siteKey || !hostnames.length || !origins.length ||
       !/^gsk_[A-Za-z0-9_-]{20,}$/.test(apiKey) ||
       !model || !allowedModels.includes(model) ||
-      allowedModels.some((value) => !/^[A-Za-z0-9._:-]{1,120}$/.test(value)) ||
+      allowedModels.some((value) => value.length > 120 || !/^[A-Za-z0-9._:-]+(?:\/[A-Za-z0-9._:-]+)*$/.test(value)) ||
       /^(?:1x|2x|3x)0{10,}/i.test(turnstileSecret) || /^(?:1x|2x|3x)0{10,}/i.test(siteKey)) return null;
   let limits: AssistantProductionLimits;
   let timeoutMs: number;
