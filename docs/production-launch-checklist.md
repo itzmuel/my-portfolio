@@ -16,12 +16,14 @@ been verified.
   the domain in Vercel Project Settings > Domains is the owner's actual domain
   before configuring it.
 - The owner supplied `https://my-portfolio-itzmuels-projects.vercel.app/` for
-  verification. An unauthenticated request returned a Vercel SSO redirect,
-  not the portfolio; local-only assistant POST probes returned 401 at the
-  hosting layer for both same-origin and cross-origin requests. Confirm the
-  intended public domain and deployment protection settings, then recheck the
-  application itself. Do not treat those 401 responses as proof of the
-  application's origin validation.
+  verification. It is now publicly accessible. A local-only assistant probe
+  returned 200 for its own origin and 403 for an unrelated origin. However,
+  the homepage has `noindex`, no canonical or Open Graph image metadata, and
+  the sitemap is empty. The response also has an `X-Robots-Tag: noindex`
+  header. Confirm the intended public production domain and deployment
+  environment, configure `SITE_URL` for Vercel Production as above, redeploy,
+  and verify that neither application nor Vercel headers block indexing on
+  the intended production deployment. Preserve noindex on preview deployments.
 - Confirm Vercel free-plan eligibility and usage limits, and that no automatic
   paid upgrade or overage can occur.
 - Keep external AI disabled until every prerequisite in

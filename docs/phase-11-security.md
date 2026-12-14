@@ -44,7 +44,7 @@ including nonce or hash handling for Next.js and JSON-LD, Framer Motion,
 fonts, images and client navigation. Review violation reports for private URL
 or query-string data before configuring any report destination; no reporting
 service is configured here. Only enforce after violations are understood and
-the policy and privacy implications are reviewed. Actual hosting headers and
-HSTS on an application response remain unverified: the owner-supplied Vercel
-URL returned an authentication redirect. That redirect did include HSTS, but
-it is not evidence of the application's final hosting response.
+the policy and privacy implications are reviewed. The owner-supplied Vercel
+URL later became publicly accessible; its homepage response included HSTS,
+`nosniff`, frame denial, the referrer policy and permissions policy. Verify
+the same headers again on the final production domain and deployment.

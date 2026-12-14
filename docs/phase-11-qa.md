@@ -16,7 +16,7 @@ Ollama disabled. No real inference request was made.
 | Local SEO and navigation | Exact homepage title, noindex without a production origin, six PNG social routes, custom 404, and 17 unique internal URL responses checked. Production/preview metadata and external sharing previews remain unverified. |
 | Recruiter and PDF | All ten PDF endpoints returned the expected attachment filenames; role titles and owner name were extracted from every PDF and invalid role returned 404. All ten recruiter selections exposed role-specific preview, download and contact links. One mobile-developer preview and contact flow was exercised. PDF visual clipping, selectable text in readers, every complete journey and independent factual review remain outstanding. |
 | Browser | Chromium smoke-checked 12 pages plus 404 at 320px with no document overflow, mobile contact actions, keyboard skip/menu/assistant focus restoration and reduced-motion rendering. Firefox rendered the homepage in a headless screenshot; Firefox interactions, WebKit, screen readers and browser zoom remain untested. |
-| Security | HSTS appeared on the Vercel authentication redirect, not on a verified portfolio response. CSP compatibility is inventoried but not enforced or browser-tested. |
+| Security | HSTS and configured security headers appeared on the publicly accessible Vercel homepage. CSP compatibility is inventoried but not enforced or browser-tested. |
 | Performance | Three local Lighthouse runs per sampled route; see [performance](phase-11-performance.md). Production and field measurements remain outstanding. |
 
 ### Origin discrepancy
@@ -32,10 +32,16 @@ a mismatched origin and spoofed forwarded host. No forwarded host is newly
 trusted and no origin check was relaxed. This local mismatch remains unresolved
 for numeric-loopback visitors and must not be extrapolated to Vercel.
 
-The owner-supplied Vercel URL returned a login redirect; both same-origin and
-cross-origin local-only POST probes received hosting-layer 401 responses.
-Consequently deployed application origin enforcement, actual canonical URLs,
-sitemap and social previews cannot yet be verified.
+The owner-supplied Vercel URL initially returned a login redirect. On a
+subsequent check it was publicly accessible: local-only assistant POST probes
+returned 200 for its own origin and 403 for an unrelated origin. All 12 public
+routes and six social PNG endpoints returned 200, unknown routes returned 404,
+and contact submission returned 503. The homepage carried noindex, no
+canonical, no Open Graph image metadata and no JSON-LD; the sitemap was empty
+and Vercel also returned `X-Robots-Tag: noindex`. This is consistent with the
+fail-closed configuration, but the exact deployment environment and cause
+require owner verification. Production indexing and social previews remain
+unverified.
 
 ### Privacy-canary scope
 
