@@ -31,6 +31,24 @@ npm run build
 
 Open [http://localhost:3000](http://localhost:3000). Recruiter resources are at `/recruiter` and `/recruiter/resumes`; the assistant workspace is at `/assistant`.
 
+## Search configuration
+
+The owner must confirm the final production domain before setting the optional,
+server-side `SITE_URL` to its HTTPS origin (without a path, credentials or port)
+in Vercel's production environment and rebuilding. It is unset by default.
+Only a Vercel production build with a valid `SITE_URL` emits indexable metadata,
+canonical URLs, structured data and sitemap entries. When it is absent or
+invalid, pages are noindex and canonical URLs and sitemap entries are omitted.
+Preview and development builds are noindex, including an `X-Robots-Tag` header,
+and do not use the production domain as their own canonical URL. Social cards
+use public, non-personal portfolio information. Verify the production URLs and
+images after deployment; local test origins are not deployment domains.
+
+For the Phase 11 baseline, measured results, remaining checks and deployment
+gates, see [the audit](docs/phase-11-audit.md),
+[QA report](docs/phase-11-qa.md) and
+[production launch checklist](docs/production-launch-checklist.md).
+
 The dependency review updated Next.js and `eslint-config-next` to 16.5.1, Vitest to 4.1.12, and affected compatible transitive packages without forced major upgrades. At this correction, both `npm audit` and `npm audit --omit=dev` report zero advisories; rerun both before provider activation and after dependency changes.
 
 ## Dual Edge assistant

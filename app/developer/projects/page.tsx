@@ -1,19 +1,21 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site-metadata";
 import { ActionLink } from "@/components/action-link";
 import { ProjectGallery } from "@/components/developer/ProjectGallery";
 import { SectionHeading } from "@/components/section-heading";
 import { portfolioProfile } from "@/data/profile";
 import { publicSoftwareProjectData } from "@/data/projects";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: `Software Projects | ${portfolioProfile.name}`,
   description:
     "Selected applications, tools, and experiments built across software engineering.",
-};
+  path: "/developer/projects",
+  image: "developer",
+});
 
 export default function DeveloperProjectsPage() {
   return (
-    <main className="min-h-screen bg-background py-10 text-white">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-background py-10 text-white">
       <div className="site-container">
         <SectionHeading
           title="Project Gallery"

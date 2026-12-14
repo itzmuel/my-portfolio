@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site-metadata";
 import { ContactPanel } from "@/components/contact/ContactPanel";
 import { RecruiterNavigation } from "@/components/recruiter/RecruiterNavigation";
 import { SiteFooter } from "@/components/site-footer";
@@ -6,7 +6,11 @@ import { portfolioProfile } from "@/data/profile";
 import { CONTACT_TYPES } from "@/lib/contact/schema";
 import { resolveRecruiterRoleOptions } from "@/lib/recruiter-profile";
 
-export const metadata: Metadata = { title: "Contact | Samuel Onyenwe" };
+export const metadata = pageMetadata({
+  title: "Contact | Samuel Onyenwe",
+  description: "Contact Samuel Onyenwe about employment, freelance work, networking or collaboration.",
+  path: "/contact",
+});
 export const dynamic = "force-dynamic";
 
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ type?: string; role?: string }> }) {
@@ -16,7 +20,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
   const role = roles.find((item) => item.id === query.role);
   return <>
     <RecruiterNavigation />
-    <main id="main-content" className="site-container min-h-screen py-16 text-white">
+    <main id="main-content" tabIndex={-1} className="site-container min-h-screen py-16 text-white">
       <div className="grid gap-12 lg:grid-cols-2">
         <section>
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-developer-light">Start a conversation</p>

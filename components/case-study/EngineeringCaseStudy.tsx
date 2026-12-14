@@ -26,7 +26,7 @@ export function EngineeringCaseStudy({ study }: { study: PublicCaseStudyRecord }
   return (
     <>
       <CaseStudyNavigation discipline="Engineering" title={study.title} />
-      <main className="min-h-screen bg-background text-white">
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-background text-white">
         <CaseStudyHero
           study={study}
           backHref="/developer/projects"

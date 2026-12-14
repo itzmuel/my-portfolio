@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { IBM_Plex_Mono, Space_Grotesk } from "next/font/google";
 import { portfolioProfile } from "@/data/profile";
 import { AssistantProvider } from "@/components/assistant/AssistantProvider";
@@ -17,7 +16,7 @@ const ibmPlexMono = IBM_Plex_Mono({
   weight: ["400", "500", "600"],
 });
 
-export const metadata: Metadata = {
+export const metadata = {
   title: `${portfolioProfile.name} | Portfolio`,
   description:
     "Interactive portfolio for Samuel Onyenwe spanning software development and marketing strategy.",
@@ -36,6 +35,12 @@ export default function RootLayout({
       className={`${spaceGrotesk.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-md focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-background focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-developer"
+        >
+          Skip to main content
+        </a>
         <AssistantProvider
           enabled={assistantEnabled}
           requiresSession={getAssistantConfiguration().requiresSession}

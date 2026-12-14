@@ -10,7 +10,7 @@ interface SiteFooterProps {
 }
 
 const toneClasses = {
-  developer: "hover:text-developer",
+  developer: "hover:text-developer-light",
   marketing: "hover:text-marketing-light",
 } as const;
 

@@ -55,7 +55,7 @@ export function DeveloperCapabilities() {
                 {capability.description}
               </p>
               <div className="mt-5 border-t border-white/10 pt-4">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500">
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-400">
                   Related work
                 </p>
                 <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs">

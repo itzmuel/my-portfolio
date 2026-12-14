@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site-metadata";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { GuidedDiscovery } from "@/components/recruiter/GuidedDiscovery";
@@ -13,11 +13,13 @@ import {
   resolveRecruiterRoleOptions,
 } from "@/lib/recruiter-profile";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Recruiter Profiles | Samuel Onyenwe",
   description:
     "Explore role-focused professional profiles, public project evidence and experience for Samuel Onyenwe.",
-};
+  path: "/recruiter",
+  image: "recruiter",
+});
 
 interface RecruiterPageProps {
   searchParams: Promise<{ role?: string | string[] }>;
@@ -40,8 +42,8 @@ export default async function RecruiterPage({ searchParams }: RecruiterPageProps
 
   return (
     <>
-      <RecruiterNavigation />
-      <main id="main-content" className="min-h-screen bg-background text-foreground">
+      <RecruiterNavigation currentPage="profile" />
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-background text-foreground">
         <RecruiterHero roles={roleOptions} selectedRoleId={profile.role.id} />
         <RecruiterRoleProfile profile={profile} />
         <GuidedDiscovery

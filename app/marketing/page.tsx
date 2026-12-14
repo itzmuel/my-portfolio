@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+﻿import { pageMetadata } from "@/lib/site-metadata";
 import { ScrollReveal } from "@/components/home/ScrollReveal";
 import { MarketingAdvantage } from "@/components/marketing/MarketingAdvantage";
 import { MarketingApproach } from "@/components/marketing/MarketingApproach";
@@ -12,17 +12,19 @@ import { MarketingNavigation } from "@/components/marketing/MarketingNavigation"
 import { MarketingWork } from "@/components/marketing/MarketingWork";
 import { SiteFooter } from "@/components/site-footer";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Marketing & Brand Strategy | Samuel Onyenwe",
   description:
     "Explore Samuel Onyenwe's experience in brand strategy, experiential marketing, sports marketing, consumer engagement and digital brand experiences.",
-};
+  path: "/marketing",
+  image: "marketing",
+});
 
 export default function MarketingPage() {
   return (
     <>
       <MarketingNavigation />
-      <main className="min-h-screen bg-marketing-bg text-marketing-foreground">
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-marketing-bg text-marketing-foreground">
       <MarketingHero />
       <MarketingEvidenceStrip />
       <ScrollReveal><MarketingImpact /></ScrollReveal>

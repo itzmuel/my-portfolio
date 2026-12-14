@@ -25,7 +25,7 @@ export function AssistantWorkspace({
   ].map((citation) => [citation.id, citation])).values()];
 
   return (
-    <main id="main-content" className="min-h-screen bg-background px-6 py-12 text-white sm:py-16">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-background px-6 py-12 text-white sm:py-16">
       <div className="site-container">
         <header className="mb-9 max-w-3xl">
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-developer-light">Portfolio-grounded assistant</p>

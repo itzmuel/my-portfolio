@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site-metadata";
 import Link from "next/link";
 import { RecruiterNavigation } from "@/components/recruiter/RecruiterNavigation";
 import { ResumePreview } from "@/components/recruiter/ResumePreview";
@@ -11,11 +11,13 @@ import {
   resolveRecruiterRoleOptions,
 } from "@/lib/recruiter-profile";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Résumé Library | Samuel Onyenwe",
   description:
     "Browse role-focused résumé previews and generate a selectable-text PDF from public portfolio evidence.",
-};
+  path: "/recruiter/resumes",
+  image: "recruiter",
+});
 
 interface ResumeLibraryPageProps {
   searchParams: Promise<{ role?: string | string[] }>;
@@ -35,7 +37,7 @@ export default async function ResumeLibraryPage({ searchParams }: ResumeLibraryP
   return (
     <>
       <RecruiterNavigation currentPage="resumes" />
-      <main id="main-content" className="min-h-screen bg-background px-6 py-12 text-foreground sm:py-16">
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-background px-6 py-12 text-foreground sm:py-16">
         <div className="site-container">
           <header className="mb-9 max-w-3xl">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-developer-light">Recruiter resources</p>

@@ -13,16 +13,10 @@ const links = [
   { label: "Contact", href: "/contact" },
 ] as const;
 
-export function RecruiterNavigation({ currentPage = "profile" }: { currentPage?: "profile" | "resumes" }) {
-  const activeHref = currentPage === "resumes" ? "/recruiter/resumes" : "/recruiter";
+export function RecruiterNavigation({ currentPage }: { currentPage?: "profile" | "resumes" }) {
+  const activeHref = currentPage === "resumes" ? "/recruiter/resumes" : currentPage === "profile" ? "/recruiter" : undefined;
   return (
     <header className="border-b border-white/10 bg-background/90">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-background focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-developer"
-      >
-        Skip to main content
-      </a>
       <nav
         className="site-container flex flex-wrap items-center justify-between gap-4 py-4"
         aria-label="Recruiter navigation"

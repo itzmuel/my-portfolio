@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site-metadata";
 import { DeveloperApproach } from "@/components/developer/DeveloperApproach";
 import { DeveloperCapabilities } from "@/components/developer/DeveloperCapabilities";
 import { DeveloperContact } from "@/components/developer/DeveloperContact";
@@ -13,11 +13,13 @@ import { certificationRecords, educationRecords, recognitionRecords } from "@/da
 import { publicProfessionalExperience } from "@/data/experience";
 import { SiteFooter } from "@/components/site-footer";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: `Software Developer | ${portfolioProfile.name}`,
   description:
     "Selected software projects, engineering capabilities, and contact information for Samuel Onyenwe.",
-};
+  path: "/developer",
+  image: "developer",
+});
 
 export default function DeveloperPage() {
   const hasPublicCredentials =
@@ -31,7 +33,7 @@ export default function DeveloperPage() {
   return (
     <>
       <DeveloperNavigation hasPublicCredentials={hasPublicCredentials} />
-      <main id="top">
+      <main id="main-content" tabIndex={-1}>
         <DeveloperHero />
         <DeveloperEvidenceStrip />
         <DeveloperWork />

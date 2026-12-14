@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site-metadata";
 import { AboutContact } from "@/components/about/AboutContact";
 import { AboutEvidenceStrip } from "@/components/about/AboutEvidenceStrip";
 import { AboutFeaturedWork } from "@/components/about/AboutFeaturedWork";
@@ -16,17 +16,18 @@ import { ScrollReveal } from "@/components/home/ScrollReveal";
 import { SiteFooter } from "@/components/site-footer";
 import { portfolioProfile } from "@/data/profile";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: `About ${portfolioProfile.name} | ${portfolioProfile.role}`,
   description:
     `Meet ${portfolioProfile.name}, an ${portfolioProfile.publicLocation?.city}-based software developer and marketing strategist combining technical capabilities, brand strategy and business understanding to create meaningful digital solutions.`,
-};
+  path: "/about",
+});
 
 export default function AboutPage() {
   return (
     <>
       <AboutNavigation />
-      <main className="min-h-screen overflow-x-hidden bg-background text-white">
+      <main id="main-content" tabIndex={-1} className="min-h-screen overflow-x-hidden bg-background text-white">
         <AboutHero />
         <AboutEvidenceStrip />
         <ScrollReveal><PersonalStory /></ScrollReveal>

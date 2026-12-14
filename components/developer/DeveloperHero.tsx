@@ -15,7 +15,7 @@ export function DeveloperHero() {
     ?.items.slice(0, 2);
 
   return (
-    <section className="relative overflow-hidden border-b border-white/10">
+    <section id="top" className="relative overflow-hidden border-b border-white/10">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_68%_36%,rgba(59,130,246,0.16),transparent_42%)]" />
       <div className="site-container relative grid items-center gap-12 py-16 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-24">
         <div className="min-w-0">

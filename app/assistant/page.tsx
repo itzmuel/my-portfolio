@@ -1,15 +1,16 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site-metadata";
 import { AssistantWorkspace } from "@/components/assistant/AssistantWorkspace";
 import { isAssistantMode } from "@/lib/assistant/core";
 import { RecruiterNavigation } from "@/components/recruiter/RecruiterNavigation";
 import { SiteFooter } from "@/components/site-footer";
 import { resolveRecruiterRoleOptions } from "@/lib/recruiter-profile";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Dual Edge AI | Samuel Onyenwe",
   description:
     "Explore Samuel Onyenwe's public portfolio evidence, career directions and résumé profiles with Dual Edge AI.",
-};
+  path: "/assistant",
+});
 
 interface AssistantPageProps {
   searchParams: Promise<{ mode?: string | string[]; role?: string | string[] }>;

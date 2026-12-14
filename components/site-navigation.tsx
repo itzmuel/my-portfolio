@@ -16,7 +16,7 @@ interface SiteNavigationProps {
 const toneClasses = {
   developer: {
     logo: "bg-developer",
-    link: "hover:text-developer",
+    link: "hover:text-developer-light",
   },
   marketing: {
     logo: "bg-marketing",

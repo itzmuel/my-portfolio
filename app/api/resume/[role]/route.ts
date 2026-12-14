@@ -57,8 +57,8 @@ export async function GET(
         "Cache-Control": "no-store",
       },
     });
-  } catch (error) {
-    console.error(`Résumé PDF generation failed for role "${role}".`, error);
+  } catch {
+    console.error("Résumé PDF generation failed.");
     return new Response("Résumé PDF generation failed.", {
       status: 500,
       headers: {

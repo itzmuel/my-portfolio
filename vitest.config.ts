@@ -18,7 +18,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["components/**/*.test.tsx", "lib/assistant/**/*.test.ts"],
+    include: ["components/**/*.test.tsx", "lib/**/*.test.ts"],
     clearMocks: true,
   },
 });
