@@ -7,6 +7,7 @@ import {
   markAssistantProviderStarted,
   recordAssistantProviderFailure,
   recordAssistantProviderSuccess,
+  releaseAssistantProviderPermit,
   reserveProductionAssistantBudget,
   refundConfirmedUninvokedAssistantReservation,
   refundUnstartedAssistantReservation,
@@ -280,7 +281,7 @@ test("the shared provider circuit opens after repeated failures and allows one h
   const nowSeconds = Math.floor(Date.now() / 1_000);
   await client.command(
     "HSET", key("assistant:circuit:groq"),
-    "openUntil", String(nowSeconds - 1), "generation", "7", "failures", "3",
+    "openUntil", String(nowSeconds - 1),
   );
   const probe = await acquireAssistantProviderPermit(redis, config);
   assert.equal(probe.allowed, true);
@@ -289,6 +290,127 @@ test("the shared provider circuit opens after repeated failures and allows one h
   assert.equal(concurrentProbe.allowed, false);
   assert.equal(await recordAssistantProviderSuccess(redis, config, probe.permit), true);
   assert.equal((await acquireAssistantProviderPermit(redis, config)).allowed, true);
+});
+
+test("delayed circuit reports cannot mutate later generations after successful recovery", async () => {
+  const delayedSuccess = await acquireAssistantProviderPermit(redis, config);
+  const delayedFailure = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(delayedSuccess.allowed, true);
+  assert.equal(delayedFailure.allowed, true);
+  if (!delayedSuccess.allowed || !delayedFailure.allowed) return;
+  assert.equal(delayedSuccess.permit.generation, delayedFailure.permit.generation);
+
+  const failures = await Promise.all(Array.from({ length: 3 }, () => acquireAssistantProviderPermit(redis, config)));
+  assert.ok(failures.every((item) => item.allowed));
+  for (const result of failures) {
+    if (!result.allowed) continue;
+    assert.equal(result.permit.generation, delayedSuccess.permit.generation);
+    assert.equal(await recordAssistantProviderFailure(redis, config, result.permit, {
+      category: "provider_unavailable",
+    }), true);
+  }
+
+  const generationKey = key("assistant:circuit:groq:generation");
+  const openGeneration = Number(await client.command("GET", generationKey));
+  assert.ok(openGeneration > delayedSuccess.permit.generation);
+  await client.command(
+    "HSET", key("assistant:circuit:groq"),
+    "openUntil", String(Math.floor(Date.now() / 1_000) - 1),
+  );
+  const probe = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(probe.allowed, true);
+  if (!probe.allowed) return;
+  assert.equal(await recordAssistantProviderSuccess(redis, config, probe.permit), true);
+  const recoveredGeneration = Number(await client.command("GET", generationKey));
+  assert.ok(recoveredGeneration > openGeneration);
+
+  assert.equal(await recordAssistantProviderSuccess(redis, config, delayedSuccess.permit), false);
+  assert.equal(await recordAssistantProviderFailure(redis, config, delayedFailure.permit, {
+    category: "authentication",
+  }), false);
+  assert.equal(Number(await client.command("GET", generationKey)), recoveredGeneration);
+  assert.equal(Number(await client.command("HGET", key("assistant:circuit:groq"), "failures")), 0);
+
+  const nextGenerationPermits = await Promise.all(Array.from({ length: 3 }, () => acquireAssistantProviderPermit(redis, config)));
+  assert.ok(nextGenerationPermits.every((item) => item.allowed));
+  for (const result of nextGenerationPermits) {
+    if (!result.allowed) continue;
+    assert.equal(result.permit.generation, recoveredGeneration);
+    assert.equal(await recordAssistantProviderFailure(redis, config, result.permit, {
+      category: "provider_unavailable",
+    }), true);
+  }
+  assert.equal(await recordAssistantProviderFailure(redis, config, probe.permit, {
+    category: "timeout",
+  }), false);
+  assert.ok(Number(await client.command("GET", generationKey)) > recoveredGeneration);
+});
+
+test("circuit generation survives state expiry and never revives a stale permit", async () => {
+  const stale = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(stale.allowed, true);
+  if (!stale.allowed) return;
+  const generationKey = key("assistant:circuit:groq:generation");
+  const stateKey = key("assistant:circuit:groq");
+  assert.equal(Number(await client.command("TTL", generationKey)), -1);
+  await client.command("PEXPIRE", stateKey, "1");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+
+  assert.equal(await recordAssistantProviderSuccess(redis, config, stale.permit), false);
+  assert.equal(await recordAssistantProviderFailure(redis, config, stale.permit, {
+    category: "authentication",
+  }), false);
+  assert.equal(await releaseAssistantProviderPermit(redis, config, stale.permit), false);
+
+  const fresh = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(fresh.allowed, true);
+  if (!fresh.allowed) return;
+  assert.ok(fresh.permit.generation > stale.permit.generation);
+  assert.equal(Number(await client.command("TTL", generationKey)), -1);
+  assert.equal(await recordAssistantProviderSuccess(redis, config, stale.permit), false);
+});
+
+test("half-open probe lease is bounded, exclusive, and safe across expiry and release", async () => {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const permit = await acquireAssistantProviderPermit(redis, config);
+    assert.equal(permit.allowed, true);
+    if (!permit.allowed) return;
+    assert.equal(await recordAssistantProviderFailure(redis, config, permit.permit, {
+      category: "provider_unavailable",
+    }), true);
+  }
+  await client.command(
+    "HSET", key("assistant:circuit:groq"),
+    "openUntil", String(Math.floor(Date.now() / 1_000) - 1),
+  );
+
+  const firstProbe = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(firstProbe.allowed, true);
+  if (!firstProbe.allowed) return;
+  const probeKey = key("assistant:circuit:groq:probe");
+  const firstTtl = Number(await client.command("TTL", probeKey));
+  assert.ok(firstTtl > 0 && firstTtl <= 30);
+  assert.equal((await acquireAssistantProviderPermit(redis, config)).allowed, false);
+
+  await client.command("PEXPIRE", probeKey, "1");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const replacement = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(replacement.allowed, true);
+  if (!replacement.allowed) return;
+  assert.notEqual(replacement.permit.token, firstProbe.permit.token);
+  assert.equal(await releaseAssistantProviderPermit(redis, config, firstProbe.permit), false);
+  assert.equal(await client.command("GET", probeKey), replacement.permit.token);
+  assert.equal(await recordAssistantProviderSuccess(redis, config, firstProbe.permit), false);
+  assert.equal(await releaseAssistantProviderPermit(redis, config, replacement.permit), true);
+  assert.equal(await recordAssistantProviderFailure(redis, config, replacement.permit, {
+    category: "timeout",
+  }), false);
+
+  const nextProbe = await acquireAssistantProviderPermit(redis, config);
+  assert.equal(nextProbe.allowed, true);
+  if (nextProbe.allowed) {
+    assert.equal(await releaseAssistantProviderPermit(redis, config, nextProbe.permit), true);
+  }
 });
 
 test("provider Retry-After and authentication failures receive bounded cooldowns", async () => {

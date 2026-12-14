@@ -93,6 +93,8 @@ dual-edge:production:<INTEGRATIONS_NAMESPACE>:v1:assistant:emergency
 
 A missing key disables external AI. Delete the key or change its value to disable new requests. The switch is checked during reservation and again immediately before provider invocation. In-flight provider calls may still finish.
 
+Do not set the switch or enable provider flags until the owner completes the [manual production activation checklist](./docs/ai-budget-controls.md#manual-production-activation-checklist). External inference remains disabled by default.
+
 ## Contact configuration
 
 Contact delivery is separately disabled unless `CONTACT_ENABLED=true` and all controls are configured. It requires its own owner-approved Upstash namespace, Turnstile keys/hostnames/origins, random identity and submission-digest secrets, and Resend API key, verified sender and fixed recipient. Keep credentials only in the hosting provider's secret manager; never put them in the browser or commit them. Configure distinct development, preview and production credentials/namespaces. Provider acceptance does not guarantee inbox delivery, and uncertain submissions are not automatically resent.
@@ -107,12 +109,12 @@ Redis stores only contact token digests, idempotency records, client-scoped keye
 
 - Phase 7 corrections and Phase 8 factual-grounding evaluations remain in the project backlog.
 - The code and regression tests now explicitly reject municipal deployment claims, retain campaign attribution, distinguish cumulative footfall from unique visitors, preserve certification negation, flag contradictory job requirements and validate evidence objects.
-- Complete owner review of every public evidence source and run the complete local evaluation suite before declaring factual grounding complete.
-- Automated React interaction coverage and all Phase 10 integration/production checks must pass before any provider activation.
-- A response cache remains intentionally deferred. The shared Redis provider circuit breaker is implemented but must pass the isolated integration suite before activation.
+- The expanded loopback local evaluation covers 13 factual-grounding and multilingual scenarios. It passed in the latest validation, but an owner must still review every published evidence source; automated checks do not certify its accuracy.
+- Mocked React interaction tests cover local retries, verification failures, session expiry, and both assistant surfaces. Broader browser-level end-to-end coverage remains outstanding, and all production integration checks must pass before provider activation.
+- A response cache remains intentionally deferred. The shared Redis provider circuit breaker has isolated real-Redis regression tests, which must pass before activation.
 - The project does not configure an application analytics or performance-monitoring SDK. Hosting-platform telemetry and retention settings have not been independently reviewed; no private assistant content should be added to analytics or error monitoring.
 - Résumé PDFs do not support full Unicode font rendering: text is normalized to ASCII and unsupported code points are written as `[U+XXXX]`. This remains an outstanding compatibility limitation.
-- Re-run the production dependency audit after the reviewed dependency updates; do not activate while any production-exploitable advisory remains unmitigated.
+- The current full and production dependency audits report no advisories. Re-run both after dependency changes and do not activate while any production-exploitable advisory remains unmitigated.
 - Groq account/free-plan/privacy/model verification is outstanding; production external inference remains disabled.
 
 ## Résumé rendering note

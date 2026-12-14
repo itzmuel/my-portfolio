@@ -477,6 +477,27 @@ export function generateLocalAssistantReply(
     };
   }
 
+  if (/\bfixmycity\b/i.test(question) &&
+      /\b(?:technology|technologies|tech stack|framework|programming language|flutter|dart)\b/i.test(question)) {
+    const project = knowledge.evidence.find((item) => item.key === "project:fixmycity");
+    const technologies = new Set(project?.details ?? []);
+    if (project && technologies.has("Technology: Flutter") && technologies.has("Technology: Dart")) {
+      return {
+        responseMode: "local-retrieval",
+        reply: createReply(
+          phrase(request,
+            "FixMyCity's verified mobile app stack is Flutter and Dart. Published portfolio sources may remain in English.",
+            "La pile vérifiée de l'application mobile FixMyCity utilise Flutter et Dart. Certaines sources publiées peuvent rester en anglais.",
+            "La pila verificada de la aplicación móvil FixMyCity utiliza Flutter y Dart. Algunas fuentes publicadas pueden permanecer en inglés.",
+            "Der belegte Stack der mobilen FixMyCity-App verwendet Flutter und Dart. Veröffentlichte Portfolioquellen können auf Englisch bleiben.",
+          ),
+          [project],
+          actions,
+        ),
+      };
+    }
+  }
+
   const typesByIntent: Record<string, readonly string[]> = {
     profile: ["identity", "story", "experience", "education"],
     skills: ["project", "experience"],

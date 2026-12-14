@@ -230,51 +230,109 @@ return 1
 `;
 
 export const acquireProviderCircuitScript = `
+local generationValue = redis.call('GET', KEYS[3])
+if not generationValue then
+  local previous = tonumber(redis.call('HGET', KEYS[1], 'generation') or '0')
+  generationValue = tostring(previous + 1)
+  redis.call('SET', KEYS[3], generationValue)
+  if redis.call('EXISTS', KEYS[1]) == 1 then
+    redis.call('HSET', KEYS[1], 'generation', generationValue)
+  end
+end
+local generation = tonumber(generationValue)
+if redis.call('EXISTS', KEYS[1]) == 0 then
+  generation = redis.call('INCR', KEYS[3])
+  redis.call('HSET', KEYS[1], 'openUntil', 0, 'generation', generation, 'failures', 0)
+  redis.call('EXPIRE', KEYS[1], 86400)
+else
+  local stateGeneration = tonumber(redis.call('HGET', KEYS[1], 'generation') or '0')
+  if stateGeneration > generation then
+    generation = stateGeneration + 1
+    redis.call('SET', KEYS[3], generation)
+    redis.call('HSET', KEYS[1], 'generation', generation)
+  elseif stateGeneration ~= generation then
+    redis.call('HSET', KEYS[1], 'generation', generation)
+  end
+end
 local time = redis.call('TIME')
 local now = tonumber(time[1])
 local openUntil = tonumber(redis.call('HGET', KEYS[1], 'openUntil') or '0')
-local generation = tonumber(redis.call('HGET', KEYS[1], 'generation') or '0')
 if openUntil > now then return {'open', openUntil - now, generation} end
 if openUntil > 0 then
   if redis.call('SET', KEYS[2], ARGV[1], 'NX', 'EX', tonumber(ARGV[2])) then
     return {'probe', 0, generation, ARGV[1]}
   end
-  return {'open', tonumber(redis.call('TTL', KEYS[2]) or '1'), generation}
+  return {'open', math.max(1, tonumber(redis.call('TTL', KEYS[2]) or '1')), generation}
 end
-return {'allowed', 0, generation}
+return {'allowed', 0, generation, ARGV[1]}
 `;
 
 export const recordProviderCircuitSuccessScript = `
-local generation = tonumber(redis.call('HGET', KEYS[1], 'generation') or '0')
-if generation ~= tonumber(ARGV[1]) then return 0 end
-if ARGV[2] ~= '' and redis.call('GET', KEYS[2]) ~= ARGV[2] then return 0 end
-redis.call('DEL', KEYS[1], KEYS[2])
+if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+local generation = tonumber(redis.call('GET', KEYS[3]) or '-1')
+if generation ~= tonumber(ARGV[1]) or redis.call('EXISTS', KEYS[4]) == 1 then return 0 end
+local openUntil = tonumber(redis.call('HGET', KEYS[1], 'openUntil') or '0')
+local probe = ARGV[3] == '1'
+if probe then
+  local time = redis.call('TIME')
+  if redis.call('GET', KEYS[2]) ~= ARGV[2] or openUntil == 0 or openUntil > tonumber(time[1]) then return 0 end
+elseif openUntil > 0 or redis.call('EXISTS', KEYS[2]) == 1 then
+  return 0
+end
+if not redis.call('SET', KEYS[4], 'success', 'NX', 'EX', 86400) then return 0 end
+generation = redis.call('INCR', KEYS[3])
+redis.call('HSET', KEYS[1], 'openUntil', 0, 'generation', generation, 'failures', 0)
+redis.call('EXPIRE', KEYS[1], 86400)
+if probe then redis.call('DEL', KEYS[2]) end
+return 1
+`;
+
+export const releaseProviderCircuitPermitScript = `
+if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+local generation = tonumber(redis.call('GET', KEYS[3]) or '-1')
+if generation ~= tonumber(ARGV[1]) or redis.call('EXISTS', KEYS[4]) == 1 then return 0 end
+local probe = ARGV[3] == '1'
+if probe then
+  local time = redis.call('TIME')
+  local openUntil = tonumber(redis.call('HGET', KEYS[1], 'openUntil') or '0')
+  if redis.call('GET', KEYS[2]) ~= ARGV[2] or openUntil == 0 or openUntil > tonumber(time[1]) then return 0 end
+elseif tonumber(redis.call('HGET', KEYS[1], 'openUntil') or '0') > 0 or redis.call('EXISTS', KEYS[2]) == 1 then
+  return 0
+end
+if not redis.call('SET', KEYS[4], 'released', 'NX', 'EX', 86400) then return 0 end
+if probe then redis.call('DEL', KEYS[2]) end
 return 1
 `;
 
 export const recordProviderCircuitFailureScript = `
-local generation = tonumber(redis.call('HGET', KEYS[1], 'generation') or '0')
-if generation ~= tonumber(ARGV[2]) then return 0 end
-if ARGV[1] ~= '' and redis.call('GET', KEYS[2]) ~= ARGV[1] then return 0 end
+if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+local generation = tonumber(redis.call('GET', KEYS[3]) or '-1')
+if generation ~= tonumber(ARGV[2]) or redis.call('EXISTS', KEYS[4]) == 1 then return 0 end
+local probe = ARGV[3] == '1'
+local openUntil = tonumber(redis.call('HGET', KEYS[1], 'openUntil') or '0')
+if probe then
+  local time = redis.call('TIME')
+  if redis.call('GET', KEYS[2]) ~= ARGV[1] or openUntil == 0 or openUntil > tonumber(time[1]) then return 0 end
+elseif openUntil > 0 or redis.call('EXISTS', KEYS[2]) == 1 then
+  return 0
+end
+if not redis.call('SET', KEYS[4], 'failure', 'NX', 'EX', 86400) then return 0 end
 local failures = redis.call('HINCRBY', KEYS[1], 'failures', 1)
-local probe = ARGV[1] ~= ''
 local cooldown = 0
-if ARGV[3] == 'rate_limited' then
-  cooldown = math.min(tonumber(ARGV[8]), tonumber(ARGV[5]))
-elseif ARGV[3] == 'authentication' or ARGV[3] == 'access' or ARGV[3] == 'model_unavailable' then
-  cooldown = tonumber(ARGV[7])
-elseif probe or failures >= tonumber(ARGV[4]) then
-  local exponent = math.min(failures - tonumber(ARGV[4]), 8)
-  cooldown = math.min(tonumber(ARGV[5]), tonumber(ARGV[6]) * (2 ^ exponent))
+if ARGV[4] == 'rate_limited' then
+  cooldown = math.min(tonumber(ARGV[9]), tonumber(ARGV[6]))
+elseif ARGV[4] == 'authentication' or ARGV[4] == 'access' or ARGV[4] == 'model_unavailable' then
+  cooldown = tonumber(ARGV[8])
+elseif probe or failures >= tonumber(ARGV[5]) then
+  local exponent = math.min(failures - tonumber(ARGV[5]), 8)
+  cooldown = math.min(tonumber(ARGV[6]), tonumber(ARGV[7]) * (2 ^ exponent))
 end
 if cooldown > 0 then
   local time = redis.call('TIME')
   local now = tonumber(time[1])
-  redis.call('HSET', KEYS[1], 'openUntil', now + cooldown, 'generation', generation + 1)
-  redis.call('EXPIRE', KEYS[1], 86400)
-  redis.call('DEL', KEYS[2])
-elseif probe then
-  redis.call('DEL', KEYS[2])
+  generation = redis.call('INCR', KEYS[3])
+  redis.call('HSET', KEYS[1], 'openUntil', now + cooldown, 'generation', generation)
+  if probe then redis.call('DEL', KEYS[2]) end
 end
 redis.call('EXPIRE', KEYS[1], 86400)
 return 1
@@ -314,8 +372,11 @@ function keys(config: AssistantProductionConfig, id: string, identity: string, s
 
 export interface ProviderCircuitPermit {
   generation: number;
-  probeToken: string;
+  token: string;
+  probe: boolean;
 }
+
+export const PROVIDER_CIRCUIT_PROBE_LEASE_SECONDS = 30;
 
 export async function acquireAssistantProviderPermit(
   redis: RedisEval,
@@ -325,7 +386,8 @@ export async function acquireAssistantProviderPermit(
   const reply = await redis.eval(acquireProviderCircuitScript, [
     redisKey(config, "assistant:circuit:groq"),
     redisKey(config, "assistant:circuit:groq:probe"),
-  ], [token, 15]);
+    redisKey(config, "assistant:circuit:groq:generation"),
+  ], [token, PROVIDER_CIRCUIT_PROBE_LEASE_SECONDS]);
   if (!Array.isArray(reply) || typeof reply[0] !== "string") {
     throw new Error("Invalid assistant circuit-breaker response.");
   }
@@ -343,9 +405,19 @@ export async function acquireAssistantProviderPermit(
     allowed: true,
     permit: {
       generation,
-      probeToken: reply[0] === "probe" && typeof reply[3] === "string" ? reply[3] : "",
+      token: typeof reply[3] === "string" ? reply[3] : token,
+      probe: reply[0] === "probe",
     },
   };
+}
+
+function providerCircuitKeys(config: AssistantProductionConfig, permit: ProviderCircuitPermit) {
+  return [
+    redisKey(config, "assistant:circuit:groq"),
+    redisKey(config, "assistant:circuit:groq:probe"),
+    redisKey(config, "assistant:circuit:groq:generation"),
+    redisKey(config, `assistant:circuit:groq:permit:${permit.token}`),
+  ];
 }
 
 export async function recordAssistantProviderSuccess(
@@ -353,10 +425,19 @@ export async function recordAssistantProviderSuccess(
   config: AssistantProductionConfig,
   permit: ProviderCircuitPermit,
 ): Promise<boolean> {
-  return Number(await redis.eval(recordProviderCircuitSuccessScript, [
-    redisKey(config, "assistant:circuit:groq"),
-    redisKey(config, "assistant:circuit:groq:probe"),
-  ], [permit.generation, permit.probeToken])) === 1;
+  return Number(await redis.eval(recordProviderCircuitSuccessScript, providerCircuitKeys(config, permit), [
+    permit.generation, permit.token, permit.probe ? 1 : 0,
+  ])) === 1;
+}
+
+export async function releaseAssistantProviderPermit(
+  redis: RedisEval,
+  config: AssistantProductionConfig,
+  permit: ProviderCircuitPermit,
+): Promise<boolean> {
+  return Number(await redis.eval(releaseProviderCircuitPermitScript, providerCircuitKeys(config, permit), [
+    permit.generation, permit.token, permit.probe ? 1 : 0,
+  ])) === 1;
 }
 
 export async function recordAssistantProviderFailure(
@@ -369,10 +450,10 @@ export async function recordAssistantProviderFailure(
   },
 ): Promise<boolean> {
   const retryAfter = Math.max(1, Math.min(3_600, Math.ceil(failure.retryAfterSeconds ?? 60)));
-  return Number(await redis.eval(recordProviderCircuitFailureScript, [
-    redisKey(config, "assistant:circuit:groq"),
-    redisKey(config, "assistant:circuit:groq:probe"),
-  ], [permit.probeToken, permit.generation, failure.category, 3, 3_600, 30, 300, retryAfter])) === 1;
+  return Number(await redis.eval(recordProviderCircuitFailureScript, providerCircuitKeys(config, permit), [
+    permit.token, permit.generation, permit.probe ? 1 : 0,
+    failure.category, 3, 3_600, 30, 300, retryAfter,
+  ])) === 1;
 }
 
 function limitsFor(config: AssistantProductionConfig): AssistantProductionLimits {

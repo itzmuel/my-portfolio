@@ -126,6 +126,33 @@ describe("Dual Edge assistant interactions", () => {
     });
   });
 
+  it("retries local retrieval in the floating assistant without verification", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: "Local retrieval temporarily failed." }, 503) as Response)
+      .mockResolvedValueOnce(jsonResponse({
+        answer: "The public portfolio documents FixMyCity.",
+        citations: [],
+        actions: [],
+        responseMode: "local-retrieval",
+      }) as Response);
+    renderAssistant(true);
+
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Summarize his public technical background." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry previous question" }));
+
+    expect(await screen.findByText("The public portfolio documents FixMyCity.")).toBeTruthy();
+    const chatCalls = fetchMock.mock.calls.filter(([url]) => url === "/api/assistant/chat");
+    expect(chatCalls).toHaveLength(2);
+    expect(chatCalls.every(([, init]) => init?.headers &&
+      (init.headers as Record<string, string>)["x-assistant-local-only"] === "true")).toBe(true);
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/assistant/session")).toBe(false);
+  });
+
   it("runs local job analysis in the dedicated workspace without creating a session", async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValue(jsonResponse({
@@ -167,6 +194,45 @@ describe("Dual Edge assistant interactions", () => {
     expect(fetchMock.mock.calls.some(([url]) => url === "/api/assistant/session")).toBe(false);
   });
 
+  it("retries local job analysis in the dedicated workspace without verification", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: "Local analysis temporarily failed." }, 503) as Response)
+      .mockResolvedValueOnce(jsonResponse({
+        answer: "The local rule-based review analyzed one requirement.",
+        citations: [],
+        actions: [],
+        responseMode: "local-analysis",
+        jobAnalysis: {
+          summary: { extractedRequirements: 1, analyzedRequirements: 1, omittedRequirements: 0 },
+          requirements: [{
+            id: "requirement-1",
+            text: "Professional Flutter experience is required.",
+            category: "mobile",
+            status: "related",
+            explanation: "The public portfolio documents related project evidence.",
+            evidence: [],
+          }],
+        },
+      }) as Response);
+    renderAssistant(true, "workspace");
+
+    fireEvent.change(screen.getByLabelText("Explore"), { target: { value: "job-description" } });
+    fireEvent.change(screen.getByLabelText(/Job description/), {
+      target: { value: "Professional Flutter experience is required." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze description" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry previous question" }));
+
+    expect(await screen.findByText("The local rule-based review analyzed one requirement.")).toBeTruthy();
+    const chatCalls = fetchMock.mock.calls.filter(([url]) => url === "/api/assistant/chat");
+    expect(chatCalls).toHaveLength(2);
+    expect(chatCalls.every(([, init]) => init?.headers &&
+      (init.headers as Record<string, string>)["x-assistant-local-only"] === "true")).toBe(true);
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/assistant/session")).toBe(false);
+  });
+
   it("keeps local résumé recommendations available without verification", async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValue(jsonResponse({
@@ -189,6 +255,92 @@ describe("Dual Edge assistant interactions", () => {
       "x-assistant-local-only": "true",
     });
     expect(fetchMock.mock.calls.some(([url]) => url === "/api/assistant/session")).toBe(false);
+  });
+
+  it("retries local résumé recommendations without verification", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: "Local résumé lookup temporarily failed." }, 503) as Response)
+      .mockResolvedValueOnce(jsonResponse({
+        answer: "Public résumé options are available.",
+        citations: [],
+        actions: [],
+        responseMode: "local-retrieval",
+      }) as Response);
+    renderAssistant(true);
+
+    fireEvent.change(screen.getByLabelText("Explore"), { target: { value: "resume-recommendation" } });
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Recommend public résumé options." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry previous question" }));
+
+    expect(await screen.findByText("Public résumé options are available.")).toBeTruthy();
+    const chatCalls = fetchMock.mock.calls.filter(([url]) => url === "/api/assistant/chat");
+    expect(chatCalls).toHaveLength(2);
+    expect(chatCalls.every(([, init]) => init?.headers &&
+      (init.headers as Record<string, string>)["x-assistant-local-only"] === "true")).toBe(true);
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/assistant/session")).toBe(false);
+  });
+
+  it("preserves local endpoint failures after Turnstile verification fails", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: "Verification was rejected." }, 403) as Response)
+      .mockResolvedValueOnce(jsonResponse({ error: "The local assistant is temporarily unavailable." }, 503) as Response);
+    renderAssistant(true);
+
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Summarize his public technical background." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Mock human verification" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("The local assistant is temporarily unavailable.");
+    expect(screen.getByRole("alert").textContent).not.toContain("A local answer is shown");
+    expect(screen.queryByText(/answered locally without external inference/i)).toBeNull();
+  });
+
+  it("preserves local timeouts after Turnstile verification fails", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: "Verification was rejected." }, 403) as Response)
+      .mockRejectedValueOnce(new DOMException("The local response timed out.", "TimeoutError"));
+    renderAssistant(true);
+
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Summarize his public technical background." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Mock human verification" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("The local response timed out.");
+    expect(screen.getByRole("alert").textContent).not.toContain("A local answer is shown");
+  });
+
+  it("does not claim a local answer when a verification-failed request is cancelled", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: "Verification was rejected." }, 403) as Response)
+      .mockImplementationOnce((_input, init) => new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted.", "AbortError")), { once: true });
+      }));
+    renderAssistant(true);
+
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Summarize his public technical background." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Mock human verification" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel request" }));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("cancelled before a local answer was received");
+    expect(screen.getByRole("alert").textContent).not.toContain("A local answer is shown");
   });
 
   it("resets verification after session expiry and retries only after a manual action", async () => {
@@ -234,6 +386,31 @@ describe("Dual Edge assistant interactions", () => {
     expect(await screen.findByText("The portfolio describes verified projects.")).toBeTruthy();
     expect(fetchMock.mock.calls.filter(([url]) => url === "/api/assistant/chat")).toHaveLength(3);
     expect(fetchMock.mock.calls.filter(([url]) => url === "/api/assistant/session")).toHaveLength(2);
+  });
+
+  it("does not claim a local answer when an expired session fallback fails", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ ok: true }))
+      .mockResolvedValueOnce(jsonResponse({
+        code: "session_expired",
+        error: "The assistant verification session expired.",
+      }, 401) as Response)
+      .mockResolvedValueOnce(jsonResponse({ error: "Local fallback is unavailable." }, 503) as Response);
+    renderAssistant(true);
+
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Summarize his public software engineering background." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Mock human verification" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Local fallback is unavailable.");
+    expect(screen.getByRole("alert").textContent).not.toContain("A local answer is shown");
+    expect(fetchMock.mock.calls[2][1]?.headers).toMatchObject({
+      "x-assistant-local-only": "true",
+    });
   });
 
   it("does not restore cleared job-description context after an error", async () => {

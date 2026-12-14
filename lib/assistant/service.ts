@@ -82,7 +82,12 @@ export function prepareAssistantRequest(
 export function prepareBoundedPublicProviderRequest(
   prepared: PreparedAssistantRequest,
 ): PreparedAssistantRequest {
-  const facts = prepared.context.evidence.slice(0, 4).map((item) => ({
+  const evidence = prepared.context.evidence.slice(0, 4);
+  const evidenceIds = new Set<string>(evidence.map((item) => item.key));
+  const actions = prepared.actions
+    .filter((action) => action.type !== "evidence" || Boolean(action.evidenceId && evidenceIds.has(action.evidenceId)))
+    .slice(0, 12);
+  const facts = evidence.map((item) => ({
     id: item.key,
     type: item.reference.type,
     title: item.title.slice(0, 120),
@@ -93,10 +98,12 @@ export function prepareBoundedPublicProviderRequest(
     canonicalQuestion: prepared.request.messages.at(-1)?.content ?? "",
     responseLanguage: prepared.request.responseLanguage ?? "auto",
     approvedPublicEvidence: facts,
-    availableActionIds: prepared.actions.map((action) => action.id).slice(0, 12),
+    availableActionIds: actions.map((action) => action.id),
   });
   return {
     ...prepared,
+    context: { ...prepared.context, evidence },
+    actions,
     input,
     instructions: prepared.instructions.slice(0, 3_000),
   };

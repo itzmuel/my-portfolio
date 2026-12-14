@@ -34,6 +34,7 @@ import {
   markAssistantProviderStarted,
   recordAssistantProviderFailure,
   recordAssistantProviderSuccess,
+  releaseAssistantProviderPermit,
   refundConfirmedUninvokedAssistantReservation,
   refundUnstartedAssistantReservation,
   reserveProductionAssistantBudget,
@@ -130,11 +131,13 @@ async function tryProductionGroq(
     if (validation === "invalid") return { sessionExpired: true };
     if (validation !== "valid" || !sessionDigest || signal.aborted) return null;
 
-    const circuit = await acquireAssistantProviderPermit(productionRedis, config);
-    if (!circuit.allowed) return null;
-    circuitPermit = circuit.permit;
-
-    const canonicalEvidenceIds = new Set(canonical.publicEvidenceIds);
+    const approvedEvidence = new Map<string, (typeof assistantKnowledge.evidence)[number]>(
+      assistantKnowledge.evidence.map((item) => [item.key, item]),
+    );
+    const canonicalEvidence = canonical.publicEvidenceIds.flatMap((id) => {
+      const evidence = approvedEvidence.get(id);
+      return evidence ? [evidence] : [];
+    });
     const publicPrepared = prepareAssistantRequest(
       parsed, assistantKnowledge, getEligibleStaticResumeVariants,
     );
@@ -142,7 +145,7 @@ async function tryProductionGroq(
       ...publicPrepared,
       context: {
         ...publicPrepared.context,
-        evidence: assistantKnowledge.evidence.filter((item) => canonicalEvidenceIds.has(item.key)),
+        evidence: canonicalEvidence,
       },
     });
     const maxOutputTokens = resolveAssistantOutputTokenLimit(parsed.mode, config.limits.outputTokensPerRequest);
@@ -159,6 +162,20 @@ async function tryProductionGroq(
     });
     if (!reserved.ok) return null;
     reservation = reserved.reservation;
+
+    if (signal.aborted || deadline - Date.now() < config.timeoutMs + ACCOUNTING_RESERVE_MS) {
+      await refundUnstartedAssistantReservation(productionRedis, config, reservation, identity, sessionDigest);
+      reservation = null;
+      return null;
+    }
+
+    const circuit = await acquireAssistantProviderPermit(productionRedis, config);
+    if (!circuit.allowed) {
+      await refundUnstartedAssistantReservation(productionRedis, config, reservation, identity, sessionDigest);
+      reservation = null;
+      return null;
+    }
+    circuitPermit = circuit.permit;
 
     if (signal.aborted || deadline - Date.now() < config.timeoutMs + ACCOUNTING_RESERVE_MS) {
       await refundUnstartedAssistantReservation(productionRedis, config, reservation, identity, sessionDigest);
@@ -240,6 +257,14 @@ async function tryProductionGroq(
     }
     console.error("Dual Edge Groq request failed.", error instanceof Error ? error.name : "UnknownError");
     return null;
+  } finally {
+    if (circuitPermit && !providerInvoked && productionRedis) {
+      try {
+        await releaseAssistantProviderPermit(productionRedis, config, circuitPermit);
+      } catch {
+        console.error("Dual Edge provider circuit permit could not be released.");
+      }
+    }
   }
 }
 

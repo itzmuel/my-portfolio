@@ -66,6 +66,20 @@ interface RequestSnapshot {
   jobTitle?: string;
 }
 
+type ExecutionOutcome =
+  | { status: "local-success" }
+  | { status: "external-success" }
+  | { status: "session-expired" }
+  | { status: "cancelled" }
+  | { status: "failed"; error: string };
+
+type VerificationOutcome = "not-required" | "not-requested" | "session-ready" | "verified" | "failed";
+
+interface SubmissionOutcome {
+  verification: VerificationOutcome;
+  execution: ExecutionOutcome;
+}
+
 interface AssistantContextValue {
   enabled: boolean;
   requiresSession: boolean;
@@ -91,7 +105,7 @@ interface AssistantContextValue {
   setJobTitle: (text: string) => void;
   setResponseLanguage: (language: AssistantResponseLanguage) => void;
   setDraft: (text: string) => void;
-  send: (text: string, clearDraft?: boolean) => Promise<void>;
+  send: (text: string, clearDraft?: boolean) => Promise<SubmissionOutcome>;
   cancel: () => void;
   clearConversation: () => void;
   retry: () => void;
@@ -847,9 +861,9 @@ export function AssistantProvider({
     append: boolean,
     clearDraft: boolean,
     forceLocalOnly = false,
-  ) => {
+  ): Promise<ExecutionOutcome> => {
     const { question, mode: requestMode } = snapshot;
-    if (!enabled || pendingRequestRef.current) return;
+    if (!enabled || pendingRequestRef.current) return { status: "cancelled" };
     pendingRequestRef.current = true;
     const generation = requestGenerationRef.current + 1;
     requestGenerationRef.current = generation;
@@ -891,9 +905,9 @@ export function AssistantProvider({
         body: JSON.stringify(requestBody),
         signal: controller.signal,
       });
-      if (generation !== requestGenerationRef.current) return;
+      if (generation !== requestGenerationRef.current) return { status: "cancelled" };
       let result: unknown = await response.json();
-      if (generation !== requestGenerationRef.current) return;
+      if (generation !== requestGenerationRef.current) return { status: "cancelled" };
       let expiredSessionFallback = false;
       if (response.status === 401 && isRecord(result) && result.code === "session_expired") {
         setSessionReady(false);
@@ -908,9 +922,9 @@ export function AssistantProvider({
           body: JSON.stringify(requestBody),
           signal: controller.signal,
         });
-        if (generation !== requestGenerationRef.current) return;
+        if (generation !== requestGenerationRef.current) return { status: "cancelled" };
         result = await response.json();
-        if (generation !== requestGenerationRef.current) return;
+        if (generation !== requestGenerationRef.current) return { status: "cancelled" };
         expiredSessionFallback = true;
       }
       if (!response.ok) {
@@ -926,7 +940,7 @@ export function AssistantProvider({
         throw new Error(detail);
       }
       const reply = readReply(result);
-      if (generation !== requestGenerationRef.current) return;
+      if (generation !== requestGenerationRef.current) return { status: "cancelled" };
       const assistantTurn: AssistantTurn = {
         role: "assistant",
         requestMode,
@@ -937,6 +951,9 @@ export function AssistantProvider({
         responseMode: readResponseMode(result),
         ...reply,
       };
+      if (expiredSessionFallback && assistantTurn.responseMode === "external-generative") {
+        throw new Error("The expired-session fallback did not return a local answer.");
+      }
       setTurns((current) => [...current, assistantTurn].slice(-32));
       if (expiredSessionFallback) {
         retryStateRef.current.set(snapshot);
@@ -948,10 +965,22 @@ export function AssistantProvider({
         setRetrySnapshot(null);
         if (clearDraft) setDraft((current) => current.trim() === question ? "" : current);
       }
+      if (expiredSessionFallback) return { status: "session-expired" };
+      return {
+        status: assistantTurn.responseMode === "external-generative"
+          ? "external-success"
+          : "local-success",
+      };
     } catch (error) {
-      if (generation !== requestGenerationRef.current) return;
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      setError(error instanceof Error ? error.message : "The assistant could not complete this request.");
+      if (generation !== requestGenerationRef.current ||
+          error instanceof DOMException && error.name === "AbortError") {
+        return { status: "cancelled" };
+      }
+      const message = error instanceof Error || error instanceof DOMException
+        ? error.message
+        : "The assistant could not complete this request.";
+      setError(message);
+      return { status: "failed", error: message };
     } finally {
       if (generation === requestGenerationRef.current) {
         pendingRequestRef.current = false;
@@ -964,7 +993,9 @@ export function AssistantProvider({
 
   const send = useCallback(async (text: string, clearDraft = false) => {
     const question = text.trim();
-    if (!enabled || pendingRequestRef.current || sessionInFlightRef.current || !question) return;
+    if (!enabled || pendingRequestRef.current || sessionInFlightRef.current || !question) {
+      return { verification: "not-required", execution: { status: "cancelled" } } satisfies SubmissionOutcome;
+    }
     const externalEligible = requiresSession && classifyExternalIntent(mode, question) !== null;
     const jobSession = mode === "job-description" ? jobSessionRef.current : undefined;
     const userTurn: AssistantMessage = { role: "user", content: question };
@@ -976,6 +1007,9 @@ export function AssistantProvider({
       );
       let sessionAvailable = sessionReady;
       let verificationFailed = false;
+      let verification: VerificationOutcome = externalEligible
+        ? sessionReady ? "session-ready" : "not-requested"
+        : "not-required";
       if (externalEligible && !sessionAvailable && turnstileToken) {
         sessionInFlightRef.current = true;
         setSessionPendingState(true);
@@ -988,8 +1022,10 @@ export function AssistantProvider({
           });
           if (!response.ok) {
             verificationFailed = true;
+            verification = "failed";
             sessionAvailable = false;
           } else {
+            verification = "verified";
             sessionAvailable = true;
             setSessionReady(true);
           }
@@ -997,6 +1033,7 @@ export function AssistantProvider({
           setTurnstileReset((current) => current + 1);
         } catch {
           verificationFailed = true;
+          verification = "failed";
           sessionAvailable = false;
           setTurnstileToken("");
           setTurnstileReset((current) => current + 1);
@@ -1010,35 +1047,41 @@ export function AssistantProvider({
         ...(mode === "job-description" ? { jobDescription, jobTitle: jobTitle.trim() } : {}),
       };
       const retrying = retryStateRef.current.get();
-      await execute(retrying?.question === question && retrying.mode === mode ? retrying : snapshot,
+      const execution = await execute(retrying?.question === question && retrying.mode === mode ? retrying : snapshot,
         !(retrying?.question === question && retrying.mode === mode),
         verificationFailed ? false : clearDraft,
         requiresSession && (!externalEligible || !sessionAvailable));
-      if (verificationFailed) {
+      if (verificationFailed && execution.status === "local-success") {
         retryStateRef.current.set(snapshot);
         setRetrySnapshot(snapshot);
         setDraft(question);
-        setError("Optional verification was unavailable. The request was answered locally without external inference.");
+        setError("Optional verification was unavailable. A local answer is shown; verify and manually retry if you want an advanced response.");
+      } else if (verificationFailed && execution.status === "cancelled") {
+        setDraft(question);
+        setError("The request was cancelled before a local answer was received. Verification failed; you can retry locally.");
       }
+      return { verification, execution };
     } catch (error) {
-      setError(error instanceof Error ? error.message : "The assistant request could not be prepared.");
+      const message = error instanceof Error ? error.message : "The assistant request could not be prepared.";
+      setError(message);
+      return {
+        verification: "not-required",
+        execution: { status: "failed", error: message },
+      } satisfies SubmissionOutcome;
     }
   }, [enabled, requiresSession, sessionReady, turnstileToken, mode, roleId, jobDescription, jobTitle, responseLanguage, turns, execute]);
 
   const retry = useCallback(() => {
     const snapshot = retryStateRef.current.get();
     if (!snapshot) return;
-    if (requiresSession && !sessionReady && !turnstileToken) {
-      setDraft(snapshot.question);
-      setError("Verify your session, then send again to retry this request.");
-      return;
-    }
-    if (requiresSession && !sessionReady) {
+    const externalEligible = requiresSession &&
+      classifyExternalIntent(snapshot.mode, snapshot.question) !== null;
+    if (externalEligible && !sessionReady && turnstileToken) {
       void send(snapshot.question, true);
       return;
     }
-    void execute(snapshot, false, true);
-  }, [execute, requiresSession, sessionReady, turnstileToken, send, setDraft]);
+    void execute(snapshot, false, true, requiresSession && (!externalEligible || !sessionReady));
+  }, [execute, requiresSession, sessionReady, turnstileToken, send]);
 
   const value = useMemo<AssistantContextValue>(() => ({
     enabled,
